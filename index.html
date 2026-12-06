@@ -80,6 +80,15 @@
             <button id="zoomOutBtn" type="button" class="zoom-ctrl-btn" title="Zoom out"
               aria-label="Zoom out">&minus;</button>
           </div>
+          <div id="pointLabelEditor" class="point-label-editor" style="display: none;">
+            <span class="point-editor-paren">(</span>
+            <input id="pointEditorX" type="text" inputmode="decimal" class="point-editor-input"
+              aria-label="Point x coordinate" autocomplete="off" />
+            <span class="point-editor-sep">;</span>
+            <input id="pointEditorY" type="text" inputmode="decimal" class="point-editor-input"
+              aria-label="Point y coordinate" autocomplete="off" />
+            <span class="point-editor-paren">)</span>
+          </div>
         </div>
       </main>
 
@@ -93,8 +102,12 @@
         <section class="card sliders-card">
           <div class="sliders-card-header">
             <h3>Parameters</h3>
-            <button id="addParamTabBtn" class="add-tab-btn" type="button" title="Add new parameter tab and graph"
-              aria-label="Add new parameter tab and graph" style="display: none;">+</button>
+            <div class="sliders-card-actions">
+              <button id="resetParamsBtn" class="reset-params-btn" type="button" title="Reset parameters to defaults"
+                aria-label="Reset parameters to defaults">Reset</button>
+              <button id="addParamTabBtn" class="add-tab-btn" type="button" title="Add new parameter tab and graph"
+                aria-label="Add new parameter tab and graph" style="display: none;">+</button>
+            </div>
           </div>
           <div id="paramTabsBar" class="param-tabs-bar" role="tablist" aria-label="Parameter sets"
             style="display: none;"></div>

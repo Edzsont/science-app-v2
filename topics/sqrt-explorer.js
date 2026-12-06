@@ -100,6 +100,36 @@ window.registerTopic({
     if (!Number.isFinite(x)) return startX;
     return p.signX > 0 ? Math.max(startX, x) : Math.min(startX, x);
   },
+  validateTrackerX(x, p) {
+    if (!Number.isFinite(x)) return { valid: false };
+    const rad = p.signX * x + p.b;
+    if (rad < -1e-9) return { valid: false };
+    const cleanX = rad < 0 ? -p.b / p.signX : x;
+    return { valid: true, x: cleanX };
+  },
+  solveXForY(y, p, currentX) {
+    if (!Number.isFinite(y)) return { valid: false };
+    if (Math.abs(p.a) < 1e-9) {
+      if (Math.abs(y - p.c) <= 1e-6) {
+        return {
+          valid: true,
+          x: Number.isFinite(currentX) ? this.clampTrackerX(currentX, p) : this.getDefaultTrackerX(p)
+        };
+      }
+      return { valid: false };
+    }
+    const t = (y - p.c) / p.a;
+    if (t < -1e-9) return { valid: false };
+    const rootTerm = Math.max(0, t);
+    const rad = rootTerm * rootTerm;
+    return { valid: true, x: (rad - p.b) / p.signX };
+  },
+  transformTrackerX(x, prevP, nextP) {
+    const prevX = Number.isFinite(x) ? x : this.getDefaultTrackerX(prevP);
+    const u = prevP.signX * prevX + prevP.b;
+    const nextX = (u - nextP.b) / nextP.signX;
+    return this.clampTrackerX(nextX, nextP);
+  },
   evaluateAtX(x, p) {
     const rad = p.signX * x + p.b;
     if (rad < 0) return p.c;
@@ -212,6 +242,9 @@ window.registerTopic({
         isActive,
         isHovered,
         isDragging,
+        isLabelHovered: Boolean(options && options.isLabelHovered),
+        hideLabel: Boolean(options && options.hideLabel),
+        tabIndex: options && options.tabIndex,
         view
       });
     }

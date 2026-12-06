@@ -9,6 +9,7 @@
   const formulaDisplay = document.getElementById("formulaDisplay");
   const liveValuesDisplay = document.getElementById("liveValuesDisplay");
   const slidersContainer = document.getElementById("slidersContainer");
+  const resetParamsBtn = document.getElementById("resetParamsBtn");
   const addParamTabBtn = document.getElementById("addParamTabBtn");
   const paramTabsBar = document.getElementById("paramTabsBar");
   const overlayReadout = document.getElementById("canvasOverlayReadout");
@@ -20,6 +21,9 @@
   const simTransportControls = document.getElementById("simTransportControls");
   const playPauseBtn = document.getElementById("playPauseBtn");
   const resetSimBtn = document.getElementById("resetSimBtn");
+  const pointLabelEditor = document.getElementById("pointLabelEditor");
+  const pointEditorX = document.getElementById("pointEditorX");
+  const pointEditorY = document.getElementById("pointEditorY");
 
   const STORAGE_KEY = "mathPhysicsLab.activeTopicId";
   const THEME_STORAGE_KEY = "mathPhysicsLab.theme";
@@ -49,6 +53,13 @@
   let lastTimestamp = 0;
   let syncParamUI = {};
   let viewState = { zoom: 1, offsetX: 0, offsetY: 0 };
+  let pointHitTargets = {};
+  const pointEditor = {
+    isOpen: false,
+    tabIndex: -1,
+    dirtyField: null,
+    suppressBlur: false
+  };
 
   // Resize canvas cleanly for crisp HiDPI rendering
   function resizeCanvas() {
@@ -367,6 +378,7 @@
     const color = opts.color || DEFAULT_PLOT_COLOR;
     const isActive = opts.isActive !== false;
     const emphasized = Boolean(opts.isHovered || opts.isDragging);
+    const labelEmphasized = Boolean(opts.isLabelHovered);
     const radius = emphasized ? 7.5 : (isActive ? 6 : 5);
 
     ctx.save();
@@ -410,16 +422,22 @@
     }
     ly = Math.max(6, Math.min(height - boxH - 6, ly));
 
-    drawRoundedRectPath(ctx, lx, ly, boxW, boxH, 6);
-    ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.94)" : "rgba(15, 23, 42, 0.92)";
-    ctx.fill();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = isActive || emphasized ? 1.6 : 1.1;
-    ctx.stroke();
+    if (opts.tabIndex !== undefined && opts.tabIndex !== null) {
+      pointHitTargets[opts.tabIndex] = { px, py, radius, lx, ly, boxW, boxH };
+    }
 
-    ctx.fillStyle = isLight ? "#0f172a" : "#f1f5f9";
-    ctx.textBaseline = "middle";
-    ctx.fillText(labelText, lx + padX, ly + boxH / 2 + 0.5);
+    if (!opts.hideLabel) {
+      drawRoundedRectPath(ctx, lx, ly, boxW, boxH, 6);
+      ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.94)" : "rgba(15, 23, 42, 0.92)";
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = isActive || emphasized || labelEmphasized ? 1.8 : 1.1;
+      ctx.stroke();
+
+      ctx.fillStyle = isLight ? "#0f172a" : "#f1f5f9";
+      ctx.textBaseline = "middle";
+      ctx.fillText(labelText, lx + padX, ly + boxH / 2 + 0.5);
+    }
 
     ctx.restore();
   };
@@ -431,9 +449,12 @@
     return 0;
   }
 
-  function clampActiveTabTrackerX() {
+  function updateActiveTabTrackerOnParamChange(prevParams) {
     const activeTab = paramTabs[activeTabIndex];
     if (!activeTab || !activeTopic) return;
+    if (typeof activeTopic.transformTrackerX === "function" && prevParams) {
+      activeTab.trackerX = activeTopic.transformTrackerX(activeTab.trackerX, prevParams, params);
+    }
     if (typeof activeTopic.clampTrackerX === "function") {
       activeTab.trackerX = activeTopic.clampTrackerX(activeTab.trackerX, params);
     }
@@ -516,6 +537,9 @@
 
   function switchParamTab(tabIdx) {
     if (tabIdx < 0 || tabIdx >= paramTabs.length) return;
+    if (pointEditor.isOpen && pointEditor.tabIndex !== tabIdx) {
+      closePointLabelEditor();
+    }
     activeTabIndex = tabIdx;
     params = paramTabs[activeTabIndex].params;
     renderParamTabs();
@@ -525,6 +549,7 @@
 
   function removeParamTab(tabIdx) {
     if (paramTabs.length <= 1) return;
+    closePointLabelEditor();
     paramTabs.splice(tabIdx, 1);
     if (activeTabIndex >= paramTabs.length) {
       activeTabIndex = paramTabs.length - 1;
@@ -535,6 +560,32 @@
     renderParamTabs();
     renderParamControls();
     updateFormulaAndReadout();
+  }
+
+  if (resetParamsBtn) {
+    resetParamsBtn.addEventListener("click", () => {
+      if (!activeTopic || !Array.isArray(activeTopic.sliders)) return;
+      closePointLabelEditor();
+      activeTopic.sliders.forEach(s => {
+        params[s.id] = s.default;
+      });
+      if (activeTopic.id === "sqrt-explorer") {
+        params._lastSignA = params.signA;
+        params._lastA = params.a;
+      }
+      if (activeTopic.onParamChange) {
+        activeTopic.onParamChange(params, simState);
+      }
+      const activeTab = paramTabs[activeTabIndex];
+      if (activeTab) {
+        activeTab.trackerX = getInitialTrackerX(activeTopic, params);
+      }
+      if (activeTopic.animated && activeTopic.init) {
+        simState = activeTopic.init(params);
+      }
+      renderParamControls();
+      updateFormulaAndReadout();
+    });
   }
 
   if (addParamTabBtn) {
@@ -605,13 +656,14 @@
         };
 
         function cycleToggle() {
+          const prevParams = { ...params };
           currentIdx = (currentIdx + 1) % orderedOptions.length;
           const nextOpt = orderedOptions[currentIdx];
           params[s.id] = nextOpt.value;
           if (activeTopic.onParamChange) {
             activeTopic.onParamChange(params, simState);
           }
-          clampActiveTabTrackerX();
+          updateActiveTabTrackerOnParamChange(prevParams);
           refreshAllParamUI();
           updateFormulaAndReadout();
         }
@@ -680,11 +732,12 @@
       };
 
       function applyValue(val, source) {
+        const prevParams = { ...params };
         params[s.id] = val;
         if (activeTopic.onParamChange) {
           activeTopic.onParamChange(params, simState);
         }
-        clampActiveTabTrackerX();
+        updateActiveTabTrackerOnParamChange(prevParams);
         if (source !== "range") {
           if (val < parseFloat(rangeInput.min)) rangeInput.min = val;
           if (val > parseFloat(rangeInput.max)) rangeInput.max = val;
@@ -809,6 +862,7 @@
   }
 
   function selectTopic(index) {
+    closePointLabelEditor();
     activeTopic = window.LAB_TOPICS[index];
     if (!activeTopic) return;
 
@@ -956,8 +1010,256 @@
   let isPanning = false;
   let draggingTabIndex = -1;
   let hoveredTabIndex = -1;
+  let hoveredLabelTabIndex = -1;
   let panLastX = 0;
   let panLastY = 0;
+
+  function formatEditorCoord(val) {
+    if (!Number.isFinite(val)) return "0";
+    if (Math.abs(val) < 1e-9) return "0";
+    return Number(val.toFixed(4)).toString();
+  }
+
+  function parseCoordinateInput(raw) {
+    const normalized = String(raw || "").trim().replace(/,/g, ".");
+    if (!normalized) return NaN;
+    let parsed = Number(normalized);
+    if (Number.isNaN(parsed) && window.math) {
+      try {
+        const evaluated = window.math.evaluate(normalized);
+        if (typeof evaluated === "number" && Number.isFinite(evaluated)) {
+          parsed = evaluated;
+        }
+      } catch (_) {}
+    }
+    return Number.isFinite(parsed) ? parsed : NaN;
+  }
+
+  function centerViewOnPoint(x, y) {
+    if (!supportsCoordinateZoom(activeTopic) || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    const width = canvas.parentElement.clientWidth;
+    const height = canvas.parentElement.clientHeight;
+    const { scale, cx, cy } = window.getCoordinateMetrics(width, height, viewState);
+    const px = cx + x * scale;
+    const py = cy - y * scale;
+    const marginX = Math.min(36, width * 0.15);
+    const marginY = Math.min(36, height * 0.15);
+
+    if (
+      px >= marginX &&
+      px <= width - marginX &&
+      py >= marginY &&
+      py <= height - marginY
+    ) {
+      return;
+    }
+
+    viewState.offsetX = -x * scale;
+    viewState.offsetY = y * scale;
+  }
+
+  function positionPointLabelEditor() {
+    if (!pointEditor.isOpen || !pointLabelEditor || !activeTopic) return;
+    const tab = paramTabs[pointEditor.tabIndex];
+    if (!tab || typeof activeTopic.evaluateAtX !== "function") {
+      closePointLabelEditor();
+      return;
+    }
+
+    const width = canvas.parentElement.clientWidth;
+    const height = canvas.parentElement.clientHeight;
+    const { scale, cx, cy } = window.getCoordinateMetrics(width, height, viewState);
+    const tx = typeof activeTopic.clampTrackerX === "function"
+      ? activeTopic.clampTrackerX(tab.trackerX, tab.params)
+      : tab.trackerX;
+    const ty = activeTopic.evaluateAtX(tx, tab.params);
+    const px = cx + tx * scale;
+    const py = cy - ty * scale;
+
+    const editorW = pointLabelEditor.offsetWidth || 156;
+    const editorH = pointLabelEditor.offsetHeight || 30;
+
+    let lx = px + 12;
+    if (lx + editorW > width - 6) {
+      lx = px - editorW - 12;
+    }
+    lx = Math.max(6, Math.min(width - editorW - 6, lx));
+
+    let ly = py - editorH - 10;
+    if (ly < 6) {
+      ly = py + 12;
+    }
+    ly = Math.max(6, Math.min(height - editorH - 6, ly));
+
+    pointLabelEditor.style.left = `${lx}px`;
+    pointLabelEditor.style.top = `${ly}px`;
+    pointLabelEditor.style.borderColor = tab.params.plotColor || DEFAULT_PLOT_COLOR;
+  }
+
+  function closePointLabelEditor() {
+    if (!pointEditor.isOpen) return;
+    pointEditor.suppressBlur = true;
+    pointEditor.isOpen = false;
+    pointEditor.tabIndex = -1;
+    pointEditor.dirtyField = null;
+    if (pointEditorX) pointEditorX.classList.remove("invalid");
+    if (pointEditorY) pointEditorY.classList.remove("invalid");
+    if (pointLabelEditor) pointLabelEditor.style.display = "none";
+    pointEditor.suppressBlur = false;
+  }
+
+  function openPointLabelEditor(tabIdx, focusField) {
+    if (!pointLabelEditor || !pointEditorX || !pointEditorY || !activeTopic) return;
+    const tab = paramTabs[tabIdx];
+    if (!tab || typeof activeTopic.evaluateAtX !== "function") return;
+
+    if (tabIdx !== activeTabIndex) {
+      switchParamTab(tabIdx);
+    }
+
+    const tx = typeof activeTopic.clampTrackerX === "function"
+      ? activeTopic.clampTrackerX(tab.trackerX, tab.params)
+      : tab.trackerX;
+    const ty = activeTopic.evaluateAtX(tx, tab.params);
+
+    pointEditor.suppressBlur = true;
+    pointEditor.isOpen = true;
+    pointEditor.tabIndex = tabIdx;
+    pointEditor.dirtyField = null;
+
+    pointEditorX.value = formatEditorCoord(tx);
+    pointEditorY.value = formatEditorCoord(ty);
+    pointEditorX.classList.remove("invalid");
+    pointEditorY.classList.remove("invalid");
+
+    pointLabelEditor.style.display = "inline-flex";
+    positionPointLabelEditor();
+
+    const targetInput = focusField === "y" ? pointEditorY : pointEditorX;
+    pointEditor.suppressBlur = false;
+    targetInput.focus();
+    targetInput.select();
+  }
+
+  function applyPointEditorField(field) {
+    if (!pointEditor.isOpen || !activeTopic) return false;
+    const tab = paramTabs[pointEditor.tabIndex];
+    if (!tab || typeof activeTopic.evaluateAtX !== "function") return false;
+
+    const inputEl = field === "y" ? pointEditorY : pointEditorX;
+    const parsed = parseCoordinateInput(inputEl.value);
+    if (!Number.isFinite(parsed)) {
+      inputEl.classList.add("invalid");
+      return false;
+    }
+
+    let nextX;
+    if (field === "x") {
+      const check = typeof activeTopic.validateTrackerX === "function"
+        ? activeTopic.validateTrackerX(parsed, tab.params)
+        : { valid: Number.isFinite(parsed), x: parsed };
+      if (!check.valid) {
+        pointEditorX.classList.add("invalid");
+        return false;
+      }
+      nextX = check.x;
+    } else {
+      const solved = typeof activeTopic.solveXForY === "function"
+        ? activeTopic.solveXForY(parsed, tab.params, tab.trackerX)
+        : { valid: false };
+      if (!solved.valid) {
+        pointEditorY.classList.add("invalid");
+        return false;
+      }
+      nextX = solved.x;
+    }
+
+    const nextY = activeTopic.evaluateAtX(nextX, tab.params);
+    tab.trackerX = nextX;
+    centerViewOnPoint(nextX, nextY);
+
+    pointEditorX.value = formatEditorCoord(nextX);
+    pointEditorY.value = formatEditorCoord(nextY);
+    pointEditorX.classList.remove("invalid");
+    pointEditorY.classList.remove("invalid");
+    pointEditor.dirtyField = null;
+    positionPointLabelEditor();
+    return true;
+  }
+
+  function setupPointEditorEvents() {
+    if (!pointEditorX || !pointEditorY) return;
+
+    [
+      { el: pointEditorX, field: "x" },
+      { el: pointEditorY, field: "y" }
+    ].forEach(({ el, field }) => {
+      el.addEventListener("input", () => {
+        pointEditorX.classList.remove("invalid");
+        pointEditorY.classList.remove("invalid");
+        pointEditor.dirtyField = field;
+      });
+
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const ok = applyPointEditorField(field);
+          if (ok) {
+            closePointLabelEditor();
+          }
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          closePointLabelEditor();
+        }
+      });
+
+      el.addEventListener("blur", (e) => {
+        if (!pointEditor.isOpen || pointEditor.suppressBlur) return;
+        const nextTarget = e.relatedTarget;
+        const movingToOtherInput = nextTarget === pointEditorX || nextTarget === pointEditorY;
+
+        if (pointEditor.dirtyField === field) {
+          const ok = applyPointEditorField(field);
+          if (ok) {
+            if (movingToOtherInput) {
+              requestAnimationFrame(() => {
+                if (pointEditor.isOpen) {
+                  positionPointLabelEditor();
+                  nextTarget.select();
+                }
+              });
+            } else {
+              closePointLabelEditor();
+            }
+          } else if (movingToOtherInput) {
+            requestAnimationFrame(() => {
+              if (pointEditor.isOpen) {
+                el.focus();
+                el.select();
+              }
+            });
+          }
+          return;
+        }
+
+        if (!movingToOtherInput) {
+          closePointLabelEditor();
+        }
+      });
+    });
+  }
+  setupPointEditorEvents();
+
+  function getTabCheckOrder() {
+    const checkOrder = [];
+    if (activeTabIndex >= 0 && activeTabIndex < paramTabs.length) {
+      checkOrder.push(activeTabIndex);
+    }
+    for (let i = paramTabs.length - 1; i >= 0; i--) {
+      if (i !== activeTabIndex) checkOrder.push(i);
+    }
+    return checkOrder;
+  }
 
   function findPointAtScreenPos(mx, my) {
     if (
@@ -970,15 +1272,7 @@
     const height = canvas.parentElement.clientHeight;
     const { scale, cx, cy } = window.getCoordinateMetrics(width, height, viewState);
 
-    const checkOrder = [];
-    if (activeTabIndex >= 0 && activeTabIndex < paramTabs.length) {
-      checkOrder.push(activeTabIndex);
-    }
-    for (let i = paramTabs.length - 1; i >= 0; i--) {
-      if (i !== activeTabIndex) checkOrder.push(i);
-    }
-
-    for (const idx of checkOrder) {
+    for (const idx of getTabCheckOrder()) {
       const tab = paramTabs[idx];
       const tx = typeof activeTopic.clampTrackerX === "function"
         ? activeTopic.clampTrackerX(tab.trackerX, tab.params)
@@ -993,6 +1287,23 @@
     return -1;
   }
 
+  function findLabelAtScreenPos(mx, my) {
+    if (!supportsCoordinateZoom(activeTopic)) return -1;
+    for (const idx of getTabCheckOrder()) {
+      const target = pointHitTargets[idx];
+      if (!target) continue;
+      if (
+        mx >= target.lx &&
+        mx <= target.lx + target.boxW &&
+        my >= target.ly &&
+        my <= target.ly + target.boxH
+      ) {
+        return idx;
+      }
+    }
+    return -1;
+  }
+
   canvas.addEventListener("pointerdown", (e) => {
     if (!supportsCoordinateZoom(activeTopic) || e.button !== 0) return;
     const rect = canvas.getBoundingClientRect();
@@ -1001,8 +1312,10 @@
 
     const hitIdx = findPointAtScreenPos(mx, my);
     if (hitIdx !== -1) {
+      closePointLabelEditor();
       draggingTabIndex = hitIdx;
       hoveredTabIndex = hitIdx;
+      hoveredLabelTabIndex = -1;
       if (hitIdx !== activeTabIndex) {
         switchParamTab(hitIdx);
       }
@@ -1010,6 +1323,19 @@
       try {
         canvas.setPointerCapture(e.pointerId);
       } catch (_) {}
+      return;
+    }
+
+    const labelHitIdx = findLabelAtScreenPos(mx, my);
+    if (labelHitIdx !== -1) {
+      e.preventDefault();
+      const target = pointHitTargets[labelHitIdx];
+      const focusField = target && mx > target.lx + target.boxW * 0.52 ? "y" : "x";
+      openPointLabelEditor(labelHitIdx, focusField);
+      return;
+    }
+
+    if (pointEditor.isOpen) {
       return;
     }
 
@@ -1052,7 +1378,14 @@
     }
 
     hoveredTabIndex = findPointAtScreenPos(mx, my);
-    canvas.style.cursor = hoveredTabIndex !== -1 ? "pointer" : "grab";
+    hoveredLabelTabIndex = hoveredTabIndex === -1 ? findLabelAtScreenPos(mx, my) : -1;
+    if (hoveredTabIndex !== -1) {
+      canvas.style.cursor = "pointer";
+    } else if (hoveredLabelTabIndex !== -1) {
+      canvas.style.cursor = "text";
+    } else {
+      canvas.style.cursor = "grab";
+    }
   });
 
   function endPointerAction(e) {
@@ -1060,7 +1393,9 @@
     draggingTabIndex = -1;
     isPanning = false;
     if (supportsCoordinateZoom(activeTopic)) {
-      canvas.style.cursor = hoveredTabIndex !== -1 ? "pointer" : "grab";
+      if (hoveredTabIndex !== -1) canvas.style.cursor = "pointer";
+      else if (hoveredLabelTabIndex !== -1) canvas.style.cursor = "text";
+      else canvas.style.cursor = "grab";
     } else {
       canvas.style.cursor = "default";
     }
@@ -1074,6 +1409,7 @@
   canvas.addEventListener("pointerleave", () => {
     if (draggingTabIndex === -1 && !isPanning) {
       hoveredTabIndex = -1;
+      hoveredLabelTabIndex = -1;
       if (supportsCoordinateZoom(activeTopic)) {
         canvas.style.cursor = "grab";
       }
@@ -1095,6 +1431,7 @@
       }
 
       ctx.clearRect(0, 0, width, height);
+      pointHitTargets = {};
 
       if (
         supportsMultiTabs(activeTopic) &&
@@ -1111,7 +1448,10 @@
               view: viewState,
               trackerX: tab.trackerX,
               isHovered: idx === hoveredTabIndex,
-              isDragging: idx === draggingTabIndex
+              isDragging: idx === draggingTabIndex,
+              isLabelHovered: idx === hoveredLabelTabIndex,
+              hideLabel: pointEditor.isOpen && pointEditor.tabIndex === idx,
+              tabIndex: idx
             });
           }
         });
@@ -1127,12 +1467,19 @@
             view: viewState,
             trackerX: activeTab ? activeTab.trackerX : 0,
             isHovered: activeTabIndex === hoveredTabIndex,
-            isDragging: activeTabIndex === draggingTabIndex
+            isDragging: activeTabIndex === draggingTabIndex,
+            isLabelHovered: activeTabIndex === hoveredLabelTabIndex,
+            hideLabel: pointEditor.isOpen && pointEditor.tabIndex === activeTabIndex,
+            tabIndex: activeTabIndex
           }
         );
         overlayReadout.textContent = multi && activeTab && readoutText
           ? `${activeTab.label} • ${readoutText}`
           : (readoutText || "");
+
+        if (pointEditor.isOpen) {
+          positionPointLabelEditor();
+        }
       } else {
         const readoutText = activeTopic.render(ctx, width, height, params, simState);
         overlayReadout.textContent = readoutText || "";

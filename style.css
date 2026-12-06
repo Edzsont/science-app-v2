@@ -365,6 +365,55 @@ body {
   text-align: center;
 }
 
+.point-label-editor {
+  position: absolute;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  border: 1.6px solid var(--primary);
+  background: var(--overlay-bg);
+  color: var(--text);
+  font-family: monospace;
+  font-size: 12px;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+.point-editor-paren,
+.point-editor-sep {
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.point-editor-input {
+  width: 60px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-family: monospace;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  outline: none;
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+
+.point-editor-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-soft);
+}
+
+.point-editor-input.invalid {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.28);
+}
+
 /* Inspector Panel */
 .inspector {
   background: var(--surface);
@@ -437,6 +486,39 @@ body {
 
 .sliders-card-header h3 {
   margin-bottom: 0;
+}
+
+.sliders-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.reset-params-btn {
+  height: 26px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.reset-params-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.reset-params-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .add-tab-btn {

@@ -2,44 +2,91 @@ window.registerTopic({
   id: "quadratic-explorer",
   category: "Mathematics • Algebra",
   title: "Quadratic Function Explorer",
-  genericFormula: String.raw`f(x) = ax^2 + bx + c`,
-  description: "Adjust coefficients a, b, and c to see how the parabola opens, shifts, and intersects the x-axis.",
+  genericFormula: String.raw`f(x) = a(x + b)^2 + c`,
+  description: "Adjust parameters a, b, and c to explore f(x) = a(x + b)² + c, vertex shifts, vertical stretch, and reflections.",
   animated: false,
   sliders: [
-    { id: "a", label: "a - curvature", min: -3, max: 3, step: 0.05, default: 1, unit: "" },
-    { id: "b", label: "b - linear slope", min: -8, max: 8, step: 0.1, default: 0, unit: "" },
-    { id: "c", label: "c - y-intercept", min: -10, max: 10, step: 0.1, default: 0, unit: "" }
+    { id: "a", label: "a - vertical stretch", min: -3, max: 3, step: 0.05, default: 1, unit: "" },
+    { id: "b", label: "b - horizontal shift", min: -8, max: 8, step: 0.1, default: 0, unit: "" },
+    { id: "c", label: "c - vertical shift", min: -10, max: 10, step: 0.1, default: 0, unit: "" }
   ],
   getFormulaLatex(p) {
-    const signB = p.b >= 0 ? "+" : "-";
-    const signC = p.c >= 0 ? "+" : "-";
-    return `f(x) = ${p.a}x^2 ${signB} ${Math.abs(p.b)}x ${signC} ${Math.abs(p.c)}`;
+    const fmt = (n) => {
+      const clean = Number(Number(n).toPrecision(8));
+      return clean === 0 ? 0 : clean;
+    };
+    const a = fmt(p.a);
+    const b = fmt(p.b);
+    const c = fmt(p.c);
+
+    const coeffA = a === 1 ? "" : a === -1 ? "-" : `${a}`;
+    const quadTerm = b === 0
+      ? "x^2"
+      : `(x ${b >= 0 ? "+" : "-"} ${fmt(Math.abs(b))})^2`;
+    const outer = c === 0 ? "" : ` ${c >= 0 ? "+" : "-"} ${fmt(Math.abs(c))}`;
+    return String.raw`f(x) = ${coeffA}${quadTerm}${outer}`;
   },
   getLiveValuesHTML(p) {
+    const vx = -p.b;
+    const vy = p.c;
+    const yInt = p.a * p.b * p.b + p.c;
+
     if (Math.abs(p.a) < 1e-6) {
-      return `Linear line (a = 0)<br>y-intercept: (0, ${p.c})`;
+      const rootText = Math.abs(p.c) < 1e-6
+        ? "x-intercepts: All real x"
+        : "No real roots";
+      return `Constant line (a = 0)<br>` +
+             `y = ${p.c.toFixed(2)}<br>` +
+             `${rootText}<br>` +
+             `y-intercept: (0, ${p.c.toFixed(2)})`;
     }
-    const vx = -p.b / (2 * p.a);
-    const vy = p.a * vx * vx + p.b * vx + p.c;
-    const disc = p.b * p.b - 4 * p.a * p.c;
-    let rootsText = "No real roots (Δ < 0)";
-    if (disc > 0) {
-      const r1 = (-p.b - Math.sqrt(disc)) / (2 * p.a);
-      const r2 = (-p.b + Math.sqrt(disc)) / (2 * p.a);
+
+    const rhs = -p.c / p.a;
+    let rootsText = "No real roots";
+    if (rhs > 1e-9) {
+      const delta = Math.sqrt(rhs);
+      const r1 = vx - delta;
+      const r2 = vx + delta;
       rootsText = `Roots: x₁ = ${r1.toFixed(2)}, x₂ = ${r2.toFixed(2)}`;
-    } else if (Math.abs(disc) < 1e-6) {
+    } else if (Math.abs(rhs) <= 1e-9) {
       rootsText = `Double root: x = ${vx.toFixed(2)}`;
     }
-    return `Vertex: (${vx.toFixed(2)}, ${vy.toFixed(2)})<br>Discriminant Δ = ${disc.toFixed(2)}<br>${rootsText}`;
+
+    return `Vertex: (${vx.toFixed(2)}, ${vy.toFixed(2)})<br>` +
+           `Axis of symmetry: x = ${vx.toFixed(2)}<br>` +
+           `${rootsText}<br>` +
+           `y-intercept: (0, ${yInt.toFixed(2)})`;
   },
   getDefaultTrackerX(p) {
-    return Math.abs(p.a) >= 1e-6 ? -p.b / (2 * p.a) : 0;
+    return -p.b;
   },
   clampTrackerX(x) {
     return Number.isFinite(x) ? x : 0;
   },
+  validateTrackerX(x) {
+    if (!Number.isFinite(x)) return { valid: false };
+    return { valid: true, x };
+  },
+  solveXForY(y, p, currentX) {
+    if (!Number.isFinite(y)) return { valid: false };
+    if (Math.abs(p.a) < 1e-9) {
+      if (Math.abs(y - p.c) <= 1e-6) {
+        return { valid: true, x: Number.isFinite(currentX) ? currentX : -p.b };
+      }
+      return { valid: false };
+    }
+    const rhs = (y - p.c) / p.a;
+    if (rhs < -1e-9) return { valid: false };
+    const delta = Math.sqrt(Math.max(0, rhs));
+    return { valid: true, x: -p.b + delta };
+  },
+  transformTrackerX(x, prevP, nextP) {
+    const prevX = Number.isFinite(x) ? x : -prevP.b;
+    return prevX + prevP.b - nextP.b;
+  },
   evaluateAtX(x, p) {
-    return p.a * x * x + p.b * x + p.c;
+    const dx = x + p.b;
+    return p.a * dx * dx + p.c;
   },
   renderBackground(ctx, width, height, view) {
     if (window.renderCoordinateGrid) {
@@ -78,7 +125,7 @@ window.registerTopic({
 
     const plotColor = p.plotColor || "#38bdf8";
 
-    // Plot Parabola
+    // Plot Parabola: f(x) = a(x + b)^2 + c
     ctx.save();
     ctx.strokeStyle = plotColor;
     ctx.lineWidth = isActive ? 3 : 2.5;
@@ -86,7 +133,8 @@ window.registerTopic({
     ctx.beginPath();
     for (let px = 0; px <= width; px += 2) {
       const x = (px - cx) / scale;
-      const y = p.a * x * x + p.b * x + p.c;
+      const dx = x + p.b;
+      const y = p.a * dx * dx + p.c;
       const py = Math.max(-10000, Math.min(height + 10000, cy - y * scale));
       if (px === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
@@ -107,6 +155,9 @@ window.registerTopic({
         isActive,
         isHovered,
         isDragging,
+        isLabelHovered: Boolean(options && options.isLabelHovered),
+        hideLabel: Boolean(options && options.hideLabel),
+        tabIndex: options && options.tabIndex,
         view
       });
     }
