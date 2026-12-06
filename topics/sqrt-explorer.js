@@ -92,17 +92,31 @@ window.registerTopic({
            `Range: ${rangeText}<br>` +
            `${xInterceptText}<br>${yInterceptText}`;
   },
-  render(ctx, width, height, p) {
-    const effA = p.a;
-    const scale = 32; // pixels per unit
+  getDefaultTrackerX(p) {
+    return -p.b / p.signX;
+  },
+  clampTrackerX(x, p) {
+    const startX = -p.b / p.signX;
+    if (!Number.isFinite(x)) return startX;
+    return p.signX > 0 ? Math.max(startX, x) : Math.min(startX, x);
+  },
+  evaluateAtX(x, p) {
+    const rad = p.signX * x + p.b;
+    if (rad < 0) return p.c;
+    return p.a * Math.sqrt(rad) + p.c;
+  },
+  renderBackground(ctx, width, height, view) {
+    if (window.renderCoordinateGrid) {
+      window.renderCoordinateGrid(ctx, width, height, view, true);
+      return;
+    }
+    const scale = 32;
     const cx = width / 2;
     const cy = height / 2;
-
     const themeColors = window.getLabThemeColors
       ? window.getLabThemeColors()
-      : { grid: "#1e293b", axes: "#64748b", ticks: "#64748b", accentPoint: "#34d399" };
+      : { grid: "#1e293b", axes: "#64748b", ticks: "#64748b" };
 
-    // Grid lines
     ctx.strokeStyle = themeColors.grid;
     ctx.lineWidth = 1;
     for (let x = cx % scale; x < width; x += scale) {
@@ -111,35 +125,33 @@ window.registerTopic({
     for (let y = cy % scale; y < height; y += scale) {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
     }
-
-    // Axes
     ctx.strokeStyle = themeColors.axes;
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(width, cy); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, height); ctx.stroke();
+  },
+  renderCurve(ctx, width, height, p, options) {
+    const effA = p.a;
+    const view = options && options.view;
+    const metrics = window.getCoordinateMetrics
+      ? window.getCoordinateMetrics(width, height, view)
+      : { scale: 32, cx: width / 2, cy: height / 2 };
+    const { scale, cx, cy } = metrics;
+    const isActive = !options || options.isActive !== false;
+    const isHovered = Boolean(options && options.isHovered);
+    const isDragging = Boolean(options && options.isDragging);
 
-    // Axis ticks
-    ctx.fillStyle = themeColors.ticks;
-    ctx.font = "11px monospace";
-    for (let unit = -12; unit <= 12; unit++) {
-      if (unit === 0) continue;
-      const tx = cx + unit * scale;
-      const ty = cy - unit * scale;
-      if (tx > 10 && tx < width - 10) {
-        ctx.fillText(unit.toString(), tx - 6, cy + 14);
-      }
-      if (ty > 10 && ty < height - 10) {
-        ctx.fillText(unit.toString(), cx + 6, ty + 4);
-      }
-    }
+    const plotColor = p.plotColor || "#38bdf8";
 
     // Plot f(x) = effA * sqrt(signX * x + b) + c
     const startX = -p.b / p.signX;
     const endPx = cx + startX * scale;
     const endPy = cy - p.c * scale;
 
-    ctx.strokeStyle = p.plotColor || "#38bdf8";
-    ctx.lineWidth = 3;
+    ctx.save();
+    ctx.strokeStyle = plotColor;
+    ctx.lineWidth = isActive ? 3 : 2.5;
+    ctx.globalAlpha = isActive ? 1 : 0.82;
     ctx.beginPath();
 
     if (p.signX > 0) {
@@ -154,7 +166,7 @@ window.registerTopic({
         const rad = x + p.b;
         if (rad < 0) continue;
         const y = effA * Math.sqrt(rad) + p.c;
-        const py = cy - y * scale;
+        const py = Math.max(-10000, Math.min(height + 10000, cy - y * scale));
         if (!started) {
           ctx.moveTo(px, py);
           started = true;
@@ -170,7 +182,7 @@ window.registerTopic({
         const rad = -x + p.b;
         if (rad < 0) continue;
         const y = effA * Math.sqrt(rad) + p.c;
-        const py = cy - y * scale;
+        const py = Math.max(-10000, Math.min(height + 10000, cy - y * scale));
         if (!started) {
           ctx.moveTo(px, py);
           started = true;
@@ -184,14 +196,36 @@ window.registerTopic({
       }
     }
     ctx.stroke();
+    ctx.restore();
 
-    // Draw Endpoint
-    ctx.fillStyle = themeColors.accentPoint;
-    ctx.beginPath();
-    ctx.arc(endPx, endPy, 6, 0, Math.PI * 2);
-    ctx.fill();
+    const tx = this.clampTrackerX(
+      options && options.trackerX !== undefined ? options.trackerX : this.getDefaultTrackerX(p),
+      p
+    );
+    const ty = this.evaluateAtX(tx, p);
+
+    if (window.renderCurvePoint) {
+      window.renderCurvePoint(ctx, width, height, {
+        x: tx,
+        y: ty,
+        color: plotColor,
+        isActive,
+        isHovered,
+        isDragging,
+        view
+      });
+    }
 
     const dirSymbol = p.signX > 0 ? "≥" : "≤";
-    return `Endpoint: (${startX.toFixed(2)}, ${p.c.toFixed(2)}) | Domain: x ${dirSymbol} ${startX.toFixed(2)}`;
+    return `Point: (${tx.toFixed(2)}; ${ty.toFixed(2)}) | Domain: x ${dirSymbol} ${startX.toFixed(2)}`;
+  },
+  render(ctx, width, height, p, _simState, view) {
+    this.renderBackground(ctx, width, height, view);
+    return this.renderCurve(ctx, width, height, p, {
+      isActive: true,
+      multi: false,
+      view,
+      trackerX: this.getDefaultTrackerX(p)
+    });
   }
 });

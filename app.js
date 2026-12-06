@@ -9,7 +9,14 @@
   const formulaDisplay = document.getElementById("formulaDisplay");
   const liveValuesDisplay = document.getElementById("liveValuesDisplay");
   const slidersContainer = document.getElementById("slidersContainer");
+  const addParamTabBtn = document.getElementById("addParamTabBtn");
+  const paramTabsBar = document.getElementById("paramTabsBar");
   const overlayReadout = document.getElementById("canvasOverlayReadout");
+  const canvasFormulaOverlay = document.getElementById("canvasFormulaOverlay");
+  const canvasZoomControls = document.getElementById("canvasZoomControls");
+  const zoomInBtn = document.getElementById("zoomInBtn");
+  const zoomResetBtn = document.getElementById("zoomResetBtn");
+  const zoomOutBtn = document.getElementById("zoomOutBtn");
   const simTransportControls = document.getElementById("simTransportControls");
   const playPauseBtn = document.getElementById("playPauseBtn");
   const resetSimBtn = document.getElementById("resetSimBtn");
@@ -27,12 +34,21 @@
     "#f87171"  // Coral Red
   ];
 
+  const BASE_SCALE = 32;
+  const MIN_ZOOM = 0.15;
+  const MAX_ZOOM = 8;
+  const ZOOM_STEP_FACTOR = 1.25;
+
   let activeTopic = null;
+  let paramTabs = [];
+  let activeTabIndex = 0;
+  let nextTabNumber = 1;
   let params = {};
   let simState = {};
   let isPlaying = true;
   let lastTimestamp = 0;
   let syncParamUI = {};
+  let viewState = { zoom: 1, offsetX: 0, offsetY: 0 };
 
   // Resize canvas cleanly for crisp HiDPI rendering
   function resizeCanvas() {
@@ -168,30 +184,383 @@
     });
   }
 
-  function selectTopic(index) {
-    activeTopic = window.LAB_TOPICS[index];
-    if (!activeTopic) return;
+  function supportsMultiTabs(topic) {
+    return Boolean(topic && !topic.animated);
+  }
 
-    persistActiveTopic(activeTopic, index);
+  function supportsCoordinateZoom(topic) {
+    return Boolean(topic && !topic.animated && typeof topic.renderBackground === "function");
+  }
 
-    document.querySelectorAll(".topic-btn").forEach(b => {
-      b.classList.toggle("active", Number(b.dataset.index) === index);
-    });
+  function updateZoomUI() {
+    const enabled = supportsCoordinateZoom(activeTopic);
+    if (canvasZoomControls) {
+      canvasZoomControls.style.display = enabled ? "flex" : "none";
+    }
+    if (zoomResetBtn) {
+      zoomResetBtn.textContent = `${Math.round(viewState.zoom * 100)}%`;
+    }
+    canvas.style.cursor = enabled ? "grab" : "default";
+  }
 
-    topicCategoryBadge.textContent = activeTopic.category;
-    topicTitle.textContent = activeTopic.title;
-    topicDescription.textContent = activeTopic.description;
+  function resetView() {
+    viewState = { zoom: 1, offsetX: 0, offsetY: 0 };
+    updateZoomUI();
+  }
 
-    renderGenericFormula();
+  function zoomAt(factor, anchorX, anchorY) {
+    if (!supportsCoordinateZoom(activeTopic)) return;
+    const width = canvas.parentElement.clientWidth;
+    const height = canvas.parentElement.clientHeight;
+    const ax = anchorX !== undefined ? anchorX : width / 2;
+    const ay = anchorY !== undefined ? anchorY : height / 2;
+    const oldZoom = viewState.zoom;
+    const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, oldZoom * factor));
+    if (Math.abs(nextZoom - oldZoom) < 1e-6) return;
 
-    // Initialize default parameter values (supports toggles, synchronized slider + text input, and color selector)
-    params = {
-      plotColor: getSavedPlotColor(activeTopic)
+    const ratio = nextZoom / oldZoom;
+    const oldCx = width / 2 + viewState.offsetX;
+    const oldCy = height / 2 + viewState.offsetY;
+    const newCx = ax - (ax - oldCx) * ratio;
+    const newCy = ay - (ay - oldCy) * ratio;
+
+    viewState.zoom = nextZoom;
+    viewState.offsetX = newCx - width / 2;
+    viewState.offsetY = newCy - height / 2;
+    updateZoomUI();
+  }
+
+  function getNiceGridStep(scalePx) {
+    const minPx = 48;
+    const raw = minPx / Math.max(scalePx, 1);
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const norm = raw / mag;
+    if (norm <= 1) return 1 * mag;
+    if (norm <= 2) return 2 * mag;
+    if (norm <= 5) return 5 * mag;
+    return 10 * mag;
+  }
+
+  function formatAxisTick(val) {
+    if (Math.abs(val) < 1e-9) return "0";
+    return Number(val.toPrecision(6)).toString();
+  }
+
+  window.getCoordinateMetrics = function (width, height, view) {
+    const zoom = view && Number.isFinite(view.zoom) ? view.zoom : 1;
+    const offsetX = view && Number.isFinite(view.offsetX) ? view.offsetX : 0;
+    const offsetY = view && Number.isFinite(view.offsetY) ? view.offsetY : 0;
+    return {
+      scale: BASE_SCALE * zoom,
+      cx: width / 2 + offsetX,
+      cy: height / 2 + offsetY
     };
+  };
+
+  window.renderCoordinateGrid = function (ctx, width, height, view, showTicks) {
+    const { scale, cx, cy } = window.getCoordinateMetrics(width, height, view);
+    const themeColors = window.getLabThemeColors
+      ? window.getLabThemeColors()
+      : { grid: "#1e293b", axes: "#64748b", ticks: "#64748b" };
+
+    const step = getNiceGridStep(scale);
+    const xMin = (0 - cx) / scale;
+    const xMax = (width - cx) / scale;
+    const yMin = (cy - height) / scale;
+    const yMax = cy / scale;
+
+    const startXUnit = Math.floor(xMin / step) * step;
+    const startYUnit = Math.floor(yMin / step) * step;
+
+    // Grid lines
+    ctx.strokeStyle = themeColors.grid;
+    ctx.lineWidth = 1;
+    for (let ux = startXUnit; ux <= xMax + step * 0.5; ux += step) {
+      const px = cx + ux * scale;
+      ctx.beginPath();
+      ctx.moveTo(px, 0);
+      ctx.lineTo(px, height);
+      ctx.stroke();
+    }
+    for (let uy = startYUnit; uy <= yMax + step * 0.5; uy += step) {
+      const py = cy - uy * scale;
+      ctx.beginPath();
+      ctx.moveTo(0, py);
+      ctx.lineTo(width, py);
+      ctx.stroke();
+    }
+
+    // Axes
+    ctx.strokeStyle = themeColors.axes;
+    ctx.lineWidth = 2;
+    if (cy >= 0 && cy <= height) {
+      ctx.beginPath();
+      ctx.moveTo(0, cy);
+      ctx.lineTo(width, cy);
+      ctx.stroke();
+    }
+    if (cx >= 0 && cx <= width) {
+      ctx.beginPath();
+      ctx.moveTo(cx, 0);
+      ctx.lineTo(cx, height);
+      ctx.stroke();
+    }
+
+    // Adaptive axis ticks
+    if (showTicks !== false) {
+      ctx.fillStyle = themeColors.ticks;
+      ctx.font = "11px monospace";
+
+      const xLabelY = Math.min(Math.max(cy + 14, 14), height - 6);
+      for (let ux = startXUnit; ux <= xMax + step * 0.5; ux += step) {
+        if (Math.abs(ux) < step * 1e-4) continue;
+        const px = cx + ux * scale;
+        if (px > 18 && px < width - 18) {
+          ctx.fillText(formatAxisTick(ux), px - 8, xLabelY);
+        }
+      }
+
+      const yLabelX = Math.min(Math.max(cx + 6, 6), width - 38);
+      for (let uy = startYUnit; uy <= yMax + step * 0.5; uy += step) {
+        if (Math.abs(uy) < step * 1e-4) continue;
+        const py = cy - uy * scale;
+        if (py > 14 && py < height - 10) {
+          ctx.fillText(formatAxisTick(uy), yLabelX, py + 4);
+        }
+      }
+    }
+  };
+
+  function formatPointNumber(val, zoom) {
+    const decimals = zoom >= 2.5 ? 3 : 2;
+    const threshold = Math.pow(10, -decimals) * 0.5;
+    const clean = Math.abs(val) < threshold ? 0 : val;
+    return clean.toFixed(decimals);
+  }
+
+  function drawRoundedRectPath(ctx, x, y, w, h, r) {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + w - radius, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+    ctx.lineTo(x + w, y + h - radius);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+    ctx.lineTo(x + radius, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+  }
+
+  window.renderCurvePoint = function (ctx, width, height, opts) {
+    if (!opts) return;
+    const view = opts.view;
+    const zoom = view && Number.isFinite(view.zoom) ? view.zoom : 1;
+    const { scale, cx, cy } = window.getCoordinateMetrics(width, height, view);
+    const px = cx + opts.x * scale;
+    const py = cy - opts.y * scale;
+
+    if (px < -30 || px > width + 30 || py < -30 || py > height + 30) return;
+
+    const isLight = document.documentElement.dataset.theme === "light";
+    const color = opts.color || DEFAULT_PLOT_COLOR;
+    const isActive = opts.isActive !== false;
+    const emphasized = Boolean(opts.isHovered || opts.isDragging);
+    const radius = emphasized ? 7.5 : (isActive ? 6 : 5);
+
+    ctx.save();
+    ctx.globalAlpha = isActive || emphasized ? 1 : 0.88;
+
+    // Contrast halo separating point from its same-colored curve
+    ctx.fillStyle = isLight ? "#ffffff" : "#0b1120";
+    ctx.beginPath();
+    ctx.arc(px, py, radius + 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Curve-colored point fill
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(px, py, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (emphasized || isActive) {
+      ctx.strokeStyle = isLight ? "rgba(15, 23, 42, 0.35)" : "rgba(255, 255, 255, 0.6)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    // Floating (x; y) coordinate pill next to the point
+    const labelText = `(${formatPointNumber(opts.x, zoom)}; ${formatPointNumber(opts.y, zoom)})`;
+    ctx.font = "600 12px monospace";
+    const textWidth = ctx.measureText(labelText).width;
+    const padX = 8;
+    const boxW = textWidth + padX * 2;
+    const boxH = 22;
+
+    let lx = px + 12;
+    if (lx + boxW > width - 6) {
+      lx = px - boxW - 12;
+    }
+    lx = Math.max(6, Math.min(width - boxW - 6, lx));
+
+    let ly = py - boxH - 10;
+    if (ly < 6) {
+      ly = py + 12;
+    }
+    ly = Math.max(6, Math.min(height - boxH - 6, ly));
+
+    drawRoundedRectPath(ctx, lx, ly, boxW, boxH, 6);
+    ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.94)" : "rgba(15, 23, 42, 0.92)";
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = isActive || emphasized ? 1.6 : 1.1;
+    ctx.stroke();
+
+    ctx.fillStyle = isLight ? "#0f172a" : "#f1f5f9";
+    ctx.textBaseline = "middle";
+    ctx.fillText(labelText, lx + padX, ly + boxH / 2 + 0.5);
+
+    ctx.restore();
+  };
+
+  function getInitialTrackerX(topic, tabParams) {
+    if (topic && typeof topic.getDefaultTrackerX === "function") {
+      return topic.getDefaultTrackerX(tabParams);
+    }
+    return 0;
+  }
+
+  function clampActiveTabTrackerX() {
+    const activeTab = paramTabs[activeTabIndex];
+    if (!activeTab || !activeTopic) return;
+    if (typeof activeTopic.clampTrackerX === "function") {
+      activeTab.trackerX = activeTopic.clampTrackerX(activeTab.trackerX, params);
+    }
+  }
+
+  function createDefaultParams(topic, plotColor) {
+    const p = {
+      plotColor: plotColor || getSavedPlotColor(topic)
+    };
+    topic.sliders.forEach(s => {
+      p[s.id] = s.default;
+    });
+    if (topic.id === "sqrt-explorer") {
+      p._lastSignA = p.signA;
+      p._lastA = p.a;
+    }
+    return p;
+  }
+
+  function getNextTabColor() {
+    const used = new Set(paramTabs.map(t => (t.params.plotColor || "").toLowerCase()));
+    const unused = PRESET_COLORS.find(hex => !used.has(hex.toLowerCase()));
+    return unused || PRESET_COLORS[paramTabs.length % PRESET_COLORS.length];
+  }
+
+  function renderParamTabs() {
+    if (!paramTabsBar) return;
+    const multiEnabled = supportsMultiTabs(activeTopic);
+    if (addParamTabBtn) {
+      addParamTabBtn.style.display = multiEnabled ? "inline-flex" : "none";
+    }
+    paramTabsBar.style.display = multiEnabled ? "flex" : "none";
+    paramTabsBar.innerHTML = "";
+    if (!multiEnabled) return;
+
+    paramTabs.forEach((tab, idx) => {
+      const tabEl = document.createElement("div");
+      tabEl.className = "param-tab" + (idx === activeTabIndex ? " active" : "");
+
+      const selectBtn = document.createElement("button");
+      selectBtn.type = "button";
+      selectBtn.className = "param-tab-select";
+      selectBtn.setAttribute("role", "tab");
+      selectBtn.setAttribute("aria-selected", String(idx === activeTabIndex));
+
+      const dot = document.createElement("span");
+      dot.className = "param-tab-dot";
+      dot.style.backgroundColor = tab.params.plotColor || DEFAULT_PLOT_COLOR;
+
+      const label = document.createElement("span");
+      label.textContent = tab.label;
+
+      selectBtn.appendChild(dot);
+      selectBtn.appendChild(label);
+      selectBtn.addEventListener("click", () => {
+        if (idx !== activeTabIndex) {
+          switchParamTab(idx);
+        }
+      });
+
+      tabEl.appendChild(selectBtn);
+
+      if (paramTabs.length > 1) {
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "param-tab-close";
+        closeBtn.innerHTML = "&times;";
+        closeBtn.title = `Remove ${tab.label}`;
+        closeBtn.setAttribute("aria-label", `Remove ${tab.label}`);
+        closeBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          removeParamTab(idx);
+        });
+        tabEl.appendChild(closeBtn);
+      }
+
+      paramTabsBar.appendChild(tabEl);
+    });
+  }
+
+  function switchParamTab(tabIdx) {
+    if (tabIdx < 0 || tabIdx >= paramTabs.length) return;
+    activeTabIndex = tabIdx;
+    params = paramTabs[activeTabIndex].params;
+    renderParamTabs();
+    renderParamControls();
+    updateFormulaAndReadout();
+  }
+
+  function removeParamTab(tabIdx) {
+    if (paramTabs.length <= 1) return;
+    paramTabs.splice(tabIdx, 1);
+    if (activeTabIndex >= paramTabs.length) {
+      activeTabIndex = paramTabs.length - 1;
+    } else if (tabIdx < activeTabIndex) {
+      activeTabIndex -= 1;
+    }
+    params = paramTabs[activeTabIndex].params;
+    renderParamTabs();
+    renderParamControls();
+    updateFormulaAndReadout();
+  }
+
+  if (addParamTabBtn) {
+    addParamTabBtn.addEventListener("click", () => {
+      if (!supportsMultiTabs(activeTopic)) return;
+      const num = nextTabNumber++;
+      const nextColor = getNextTabColor();
+      const tabParams = createDefaultParams(activeTopic, nextColor);
+      paramTabs.push({
+        id: num,
+        label: `Graph ${num}`,
+        params: tabParams,
+        trackerX: getInitialTrackerX(activeTopic, tabParams)
+      });
+      switchParamTab(paramTabs.length - 1);
+    });
+  }
+
+  function renderParamControls() {
+    if (!activeTopic) return;
     syncParamUI = {};
     slidersContainer.innerHTML = "";
+
     activeTopic.sliders.forEach(s => {
-      params[s.id] = s.default;
+      const initialVal = params[s.id] !== undefined ? params[s.id] : s.default;
+      params[s.id] = initialVal;
 
       const item = document.createElement("div");
       item.className = "slider-item";
@@ -217,11 +586,11 @@
           return 0;
         });
 
-        let currentIdx = Math.max(0, orderedOptions.findIndex(opt => opt.value === s.default));
+        let currentIdx = Math.max(0, orderedOptions.findIndex(opt => opt.value === initialVal));
 
         const optionEls = orderedOptions.map(opt => {
           const optSpan = document.createElement("span");
-          optSpan.className = "toggle-option-btn" + (opt.value === s.default ? " active" : "");
+          optSpan.className = "toggle-option-btn" + (opt.value === initialVal ? " active" : "");
           optSpan.textContent = opt.label;
           toggleGroup.appendChild(optSpan);
           return optSpan;
@@ -242,6 +611,7 @@
           if (activeTopic.onParamChange) {
             activeTopic.onParamChange(params, simState);
           }
+          clampActiveTabTrackerX();
           refreshAllParamUI();
           updateFormulaAndReadout();
         }
@@ -276,7 +646,7 @@
       textInput.inputMode = "decimal";
       textInput.className = "param-num-input";
       textInput.id = `num-${s.id}`;
-      textInput.value = s.default;
+      textInput.value = initialVal;
       textInput.setAttribute("aria-label", `${s.label} value`);
 
       inputGroup.appendChild(textInput);
@@ -293,10 +663,10 @@
 
       const rangeInput = document.createElement("input");
       rangeInput.type = "range";
-      rangeInput.min = s.min;
-      rangeInput.max = s.max;
+      rangeInput.min = Math.min(s.min, initialVal);
+      rangeInput.max = Math.max(s.max, initialVal);
       rangeInput.step = s.step;
-      rangeInput.value = s.default;
+      rangeInput.value = initialVal;
 
       syncParamUI[s.id] = () => {
         const val = params[s.id];
@@ -314,6 +684,7 @@
         if (activeTopic.onParamChange) {
           activeTopic.onParamChange(params, simState);
         }
+        clampActiveTabTrackerX();
         if (source !== "range") {
           if (val < parseFloat(rangeInput.min)) rangeInput.min = val;
           if (val > parseFloat(rangeInput.max)) rangeInput.max = val;
@@ -410,10 +781,19 @@
     function setPlotColor(hex) {
       params.plotColor = hex;
       colorInput.value = hex;
-      savePlotColor(activeTopic, hex);
+      if (activeTabIndex === 0) {
+        savePlotColor(activeTopic, hex);
+      }
       swatchEls.forEach(({ hex: h, el }) => {
         el.classList.toggle("active", h.toLowerCase() === hex.toLowerCase());
       });
+      if (paramTabsBar) {
+        const activeDot = paramTabsBar.querySelector(".param-tab.active .param-tab-dot");
+        if (activeDot) {
+          activeDot.style.backgroundColor = hex;
+        }
+      }
+      renderCanvasFormulas();
     }
 
     colorInput.addEventListener("input", () => {
@@ -426,6 +806,42 @@
     slidersContainer.appendChild(colorRow);
 
     setPlotColor(params.plotColor);
+  }
+
+  function selectTopic(index) {
+    activeTopic = window.LAB_TOPICS[index];
+    if (!activeTopic) return;
+
+    persistActiveTopic(activeTopic, index);
+
+    document.querySelectorAll(".topic-btn").forEach(b => {
+      b.classList.toggle("active", Number(b.dataset.index) === index);
+    });
+
+    topicCategoryBadge.textContent = activeTopic.category;
+    topicTitle.textContent = activeTopic.title;
+    topicDescription.textContent = activeTopic.description;
+
+    renderGenericFormula();
+
+    // Reset parameter tabs for each topic (starts with 1 default tab)
+    activeTabIndex = 0;
+    nextTabNumber = 1;
+    const firstNum = nextTabNumber++;
+    const initialParams = createDefaultParams(activeTopic, getSavedPlotColor(activeTopic));
+    paramTabs = [
+      {
+        id: firstNum,
+        label: `Graph ${firstNum}`,
+        params: initialParams,
+        trackerX: getInitialTrackerX(activeTopic, initialParams)
+      }
+    ];
+    params = paramTabs[0].params;
+
+    renderParamTabs();
+    renderParamControls();
+    resetView();
 
     // Show Play/Pause/Reset only for animated physics topics
     simTransportControls.style.display = activeTopic.animated ? "flex" : "none";
@@ -438,12 +854,71 @@
     resizeCanvas();
   }
 
+  let lastCanvasFormulaKey = "";
+
+  function renderCanvasFormulas() {
+    if (!canvasFormulaOverlay || !activeTopic) return;
+    if (typeof activeTopic.getFormulaLatex !== "function") {
+      canvasFormulaOverlay.innerHTML = "";
+      lastCanvasFormulaKey = "";
+      return;
+    }
+
+    const multi = supportsMultiTabs(activeTopic) && paramTabs.length > 1;
+    const entries = supportsMultiTabs(activeTopic)
+      ? paramTabs
+      : [{ id: 1, label: "Formula", params }];
+
+    const renderKey = [
+      activeTopic.id,
+      activeTabIndex,
+      Boolean(window.katex),
+      ...entries.map(t => `${t.id}:${t.params.plotColor || ""}:${activeTopic.getFormulaLatex(t.params)}`)
+    ].join("|");
+
+    if (renderKey === lastCanvasFormulaKey) return;
+    lastCanvasFormulaKey = renderKey;
+    canvasFormulaOverlay.innerHTML = "";
+
+    entries.forEach((tab, idx) => {
+      const badge = document.createElement("div");
+      const isActive = idx === activeTabIndex;
+      badge.className = "canvas-formula-badge" + (isActive ? " active" : "") + (multi ? " clickable" : "");
+
+      const dot = document.createElement("span");
+      dot.className = "canvas-formula-dot";
+      dot.style.backgroundColor = tab.params.plotColor || DEFAULT_PLOT_COLOR;
+      badge.appendChild(dot);
+
+      if (multi) {
+        const tag = document.createElement("span");
+        tag.className = "canvas-formula-tag";
+        tag.textContent = tab.label;
+        badge.appendChild(tag);
+
+        badge.addEventListener("click", () => {
+          if (idx !== activeTabIndex) {
+            switchParamTab(idx);
+          }
+        });
+      }
+
+      const mathEl = document.createElement("span");
+      mathEl.className = "canvas-formula-math";
+      renderMathTo(mathEl, activeTopic.getFormulaLatex(tab.params));
+      badge.appendChild(mathEl);
+
+      canvasFormulaOverlay.appendChild(badge);
+    });
+  }
+
   function updateFormulaAndReadout() {
     if (!activeTopic) return;
     renderMath(activeTopic.getFormulaLatex(params));
     liveValuesDisplay.innerHTML = activeTopic.getLiveValuesHTML
       ? activeTopic.getLiveValuesHTML(params, simState)
       : "";
+    renderCanvasFormulas();
   }
 
   playPauseBtn.addEventListener("click", () => {
@@ -455,6 +930,153 @@
     if (activeTopic && activeTopic.init) {
       simState = activeTopic.init(params);
       updateFormulaAndReadout();
+    }
+  });
+
+  if (zoomInBtn) {
+    zoomInBtn.addEventListener("click", () => zoomAt(ZOOM_STEP_FACTOR));
+  }
+  if (zoomOutBtn) {
+    zoomOutBtn.addEventListener("click", () => zoomAt(1 / ZOOM_STEP_FACTOR));
+  }
+  if (zoomResetBtn) {
+    zoomResetBtn.addEventListener("click", resetView);
+  }
+
+  canvas.addEventListener("wheel", (e) => {
+    if (!supportsCoordinateZoom(activeTopic)) return;
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const factor = Math.min(1.35, Math.max(0.75, Math.pow(1.0015, -e.deltaY)));
+    zoomAt(factor, mx, my);
+  }, { passive: false });
+
+  let isPanning = false;
+  let draggingTabIndex = -1;
+  let hoveredTabIndex = -1;
+  let panLastX = 0;
+  let panLastY = 0;
+
+  function findPointAtScreenPos(mx, my) {
+    if (
+      !supportsCoordinateZoom(activeTopic) ||
+      typeof activeTopic.evaluateAtX !== "function"
+    ) {
+      return -1;
+    }
+    const width = canvas.parentElement.clientWidth;
+    const height = canvas.parentElement.clientHeight;
+    const { scale, cx, cy } = window.getCoordinateMetrics(width, height, viewState);
+
+    const checkOrder = [];
+    if (activeTabIndex >= 0 && activeTabIndex < paramTabs.length) {
+      checkOrder.push(activeTabIndex);
+    }
+    for (let i = paramTabs.length - 1; i >= 0; i--) {
+      if (i !== activeTabIndex) checkOrder.push(i);
+    }
+
+    for (const idx of checkOrder) {
+      const tab = paramTabs[idx];
+      const tx = typeof activeTopic.clampTrackerX === "function"
+        ? activeTopic.clampTrackerX(tab.trackerX, tab.params)
+        : tab.trackerX;
+      const ty = activeTopic.evaluateAtX(tx, tab.params);
+      const px = cx + tx * scale;
+      const py = cy - ty * scale;
+      if (Math.hypot(mx - px, my - py) <= 16) {
+        return idx;
+      }
+    }
+    return -1;
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!supportsCoordinateZoom(activeTopic) || e.button !== 0) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    const hitIdx = findPointAtScreenPos(mx, my);
+    if (hitIdx !== -1) {
+      draggingTabIndex = hitIdx;
+      hoveredTabIndex = hitIdx;
+      if (hitIdx !== activeTabIndex) {
+        switchParamTab(hitIdx);
+      }
+      canvas.style.cursor = "grabbing";
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch (_) {}
+      return;
+    }
+
+    isPanning = true;
+    panLastX = e.clientX;
+    panLastY = e.clientY;
+    canvas.style.cursor = "grabbing";
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch (_) {}
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!supportsCoordinateZoom(activeTopic)) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    if (draggingTabIndex !== -1) {
+      const tab = paramTabs[draggingTabIndex];
+      if (!tab) return;
+      const width = canvas.parentElement.clientWidth;
+      const height = canvas.parentElement.clientHeight;
+      const { scale, cx } = window.getCoordinateMetrics(width, height, viewState);
+      const rawX = (mx - cx) / scale;
+      tab.trackerX = typeof activeTopic.clampTrackerX === "function"
+        ? activeTopic.clampTrackerX(rawX, tab.params)
+        : rawX;
+      return;
+    }
+
+    if (isPanning) {
+      const dx = e.clientX - panLastX;
+      const dy = e.clientY - panLastY;
+      panLastX = e.clientX;
+      panLastY = e.clientY;
+      viewState.offsetX += dx;
+      viewState.offsetY += dy;
+      return;
+    }
+
+    hoveredTabIndex = findPointAtScreenPos(mx, my);
+    canvas.style.cursor = hoveredTabIndex !== -1 ? "pointer" : "grab";
+  });
+
+  function endPointerAction(e) {
+    if (draggingTabIndex === -1 && !isPanning) return;
+    draggingTabIndex = -1;
+    isPanning = false;
+    if (supportsCoordinateZoom(activeTopic)) {
+      canvas.style.cursor = hoveredTabIndex !== -1 ? "pointer" : "grab";
+    } else {
+      canvas.style.cursor = "default";
+    }
+    try {
+      canvas.releasePointerCapture(e.pointerId);
+    } catch (_) {}
+  }
+
+  canvas.addEventListener("pointerup", endPointerAction);
+  canvas.addEventListener("pointercancel", endPointerAction);
+  canvas.addEventListener("pointerleave", () => {
+    if (draggingTabIndex === -1 && !isPanning) {
+      hoveredTabIndex = -1;
+      if (supportsCoordinateZoom(activeTopic)) {
+        canvas.style.cursor = "grab";
+      }
     }
   });
 
@@ -473,8 +1095,48 @@
       }
 
       ctx.clearRect(0, 0, width, height);
-      const readoutText = activeTopic.render(ctx, width, height, params, simState);
-      overlayReadout.textContent = readoutText || "";
+
+      if (
+        supportsMultiTabs(activeTopic) &&
+        typeof activeTopic.renderBackground === "function" &&
+        typeof activeTopic.renderCurve === "function"
+      ) {
+        activeTopic.renderBackground(ctx, width, height, viewState);
+        const multi = paramTabs.length > 1;
+        paramTabs.forEach((tab, idx) => {
+          if (idx !== activeTabIndex) {
+            activeTopic.renderCurve(ctx, width, height, tab.params, {
+              isActive: false,
+              multi,
+              view: viewState,
+              trackerX: tab.trackerX,
+              isHovered: idx === hoveredTabIndex,
+              isDragging: idx === draggingTabIndex
+            });
+          }
+        });
+        const activeTab = paramTabs[activeTabIndex];
+        const readoutText = activeTopic.renderCurve(
+          ctx,
+          width,
+          height,
+          activeTab ? activeTab.params : params,
+          {
+            isActive: true,
+            multi,
+            view: viewState,
+            trackerX: activeTab ? activeTab.trackerX : 0,
+            isHovered: activeTabIndex === hoveredTabIndex,
+            isDragging: activeTabIndex === draggingTabIndex
+          }
+        );
+        overlayReadout.textContent = multi && activeTab && readoutText
+          ? `${activeTab.label} • ${readoutText}`
+          : (readoutText || "");
+      } else {
+        const readoutText = activeTopic.render(ctx, width, height, params, simState);
+        overlayReadout.textContent = readoutText || "";
+      }
     }
 
     requestAnimationFrame(loop);
@@ -619,6 +1281,7 @@
       renderGenericFormula();
       if (activeTopic) {
         renderMath(activeTopic.getFormulaLatex(params));
+        renderCanvasFormulas();
       }
     });
   }

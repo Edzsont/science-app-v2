@@ -72,22 +72,39 @@
         <div class="canvas-wrapper">
           <canvas id="labCanvas"></canvas>
           <div id="canvasOverlayReadout" class="overlay-readout"></div>
+          <div id="canvasFormulaOverlay" class="canvas-formula-overlay" aria-live="polite"></div>
+          <div id="canvasZoomControls" class="canvas-zoom-controls" style="display: none;">
+            <button id="zoomInBtn" type="button" class="zoom-ctrl-btn" title="Zoom in" aria-label="Zoom in">+</button>
+            <button id="zoomResetBtn" type="button" class="zoom-ctrl-btn zoom-reset-btn" title="Reset zoom and pan"
+              aria-label="Reset zoom and pan">100%</button>
+            <button id="zoomOutBtn" type="button" class="zoom-ctrl-btn" title="Zoom out"
+              aria-label="Zoom out">&minus;</button>
+          </div>
         </div>
       </main>
 
-      <!-- Right Panel: Formula & Sliders -->
+      <!-- Right Panel: Formula, Sliders & Live Details -->
       <aside class="inspector">
         <section class="card formula-card">
           <h3>Formula</h3>
           <div id="genericFormulaDisplay" class="generic-formula-box"></div>
-          <div class="formula-sublabel">Live Formula</div>
-          <div id="formulaDisplay" class="formula-box"></div>
-          <div id="liveValuesDisplay" class="live-values"></div>
         </section>
 
         <section class="card sliders-card">
-          <h3>Parameters</h3>
+          <div class="sliders-card-header">
+            <h3>Parameters</h3>
+            <button id="addParamTabBtn" class="add-tab-btn" type="button" title="Add new parameter tab and graph"
+              aria-label="Add new parameter tab and graph" style="display: none;">+</button>
+          </div>
+          <div id="paramTabsBar" class="param-tabs-bar" role="tablist" aria-label="Parameter sets"
+            style="display: none;"></div>
           <div id="slidersContainer" class="sliders-list"></div>
+        </section>
+
+        <section class="card live-details-card">
+          <h3>Live Formula &amp; Details</h3>
+          <div id="formulaDisplay" class="formula-box"></div>
+          <div id="liveValuesDisplay" class="live-values"></div>
         </section>
       </aside>
     </div>

@@ -257,6 +257,112 @@ body {
   font-family: monospace;
   color: var(--primary);
   pointer-events: none;
+  z-index: 4;
+}
+
+.canvas-formula-overlay {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.canvas-formula-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--overlay-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 5px 10px;
+  color: var(--text);
+  font-size: 0.84rem;
+  backdrop-filter: blur(6px);
+  max-width: 100%;
+  overflow-x: auto;
+  pointer-events: auto;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.canvas-formula-badge.clickable {
+  cursor: pointer;
+}
+
+.canvas-formula-badge.clickable:hover {
+  border-color: var(--primary);
+}
+
+.canvas-formula-badge.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary-soft);
+}
+
+.canvas-formula-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.canvas-formula-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.canvas-formula-math {
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+
+.canvas-zoom-controls {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  background: var(--overlay-bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: hidden;
+  backdrop-filter: blur(6px);
+  z-index: 5;
+}
+
+.zoom-ctrl-btn {
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 700;
+  padding: 6px 11px;
+  cursor: pointer;
+  line-height: 1.2;
+  transition: background 0.12s, color 0.12s;
+}
+
+.zoom-ctrl-btn + .zoom-ctrl-btn {
+  border-left: 1px solid var(--border);
+}
+
+.zoom-ctrl-btn:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.zoom-reset-btn {
+  font-family: monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+  min-width: 52px;
+  text-align: center;
 }
 
 /* Inspector Panel */
@@ -294,7 +400,6 @@ body {
   border-radius: 8px;
   text-align: center;
   overflow-x: auto;
-  margin-bottom: 10px;
 }
 
 .formula-sublabel {
@@ -320,6 +425,115 @@ body {
   font-size: 0.85rem;
   color: var(--success);
   line-height: 1.5;
+}
+
+.sliders-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.sliders-card-header h3 {
+  margin-bottom: 0;
+}
+
+.add-tab-btn {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.add-tab-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.add-tab-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.param-tabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.param-tab {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  overflow: hidden;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.param-tab:hover {
+  border-color: var(--primary);
+}
+
+.param-tab.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.param-tab-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+
+.param-tab.active .param-tab-select {
+  color: var(--text);
+}
+
+.param-tab-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.param-tab-close {
+  background: transparent;
+  border: none;
+  border-left: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1;
+  padding: 5px 6px;
+  cursor: pointer;
+  transition: color 0.12s, background 0.12s;
+}
+
+.param-tab-close:hover {
+  color: var(--danger);
+  background: rgba(248, 113, 113, 0.12);
 }
 
 .slider-item {
