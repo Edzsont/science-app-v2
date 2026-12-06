@@ -58,9 +58,13 @@ window.registerTopic({
     }
   },
   render(ctx, width, height, p, state) {
+    const themeColors = window.getLabThemeColors
+      ? window.getLabThemeColors()
+      : { fieldStroke: "rgba(148, 163, 184, 0.25)", fieldFill: "rgba(148, 163, 184, 0.35)" };
+
     // Draw Magnetic Field symbols (dots for +B out of screen, crosses for -B into screen)
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
-    ctx.fillStyle = "rgba(148, 163, 184, 0.35)";
+    ctx.strokeStyle = themeColors.fieldStroke;
+    ctx.fillStyle = themeColors.fieldFill;
     const spacing = 48;
     for (let gx = spacing / 2; gx < width; gx += spacing) {
       for (let gy = spacing / 2; gy < height; gy += spacing) {

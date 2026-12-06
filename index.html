@@ -13,6 +13,14 @@
   <script src="https://cdn.jsdelivr.net/npm/mathjs@13.0.3/lib/browser/math.min.js"></script>
   <!-- Global Topic Registry -->
   <script>
+    (function () {
+      try {
+        var savedTheme = localStorage.getItem("mathPhysicsLab.theme");
+        if (savedTheme === "light" || savedTheme === "dark") {
+          document.documentElement.dataset.theme = savedTheme;
+        }
+      } catch (_) {}
+    })();
     window.LAB_TOPICS = [];
     window.registerTopic = function (topic) {
       window.LAB_TOPICS.push(topic);
@@ -30,6 +38,11 @@
         <h1>Math &amp; Physics Lab</h1>
       </div>
       <div class="header-actions">
+        <button id="themeToggleBtn" class="theme-switch" type="button" role="switch" aria-checked="false"
+          aria-label="Toggle light or dark mode">
+          <span class="theme-switch-option" data-theme-opt="light">Light</span>
+          <span class="theme-switch-option active" data-theme-opt="dark">Dark</span>
+        </button>
         <button id="calcToggleBtn" class="btn btn-accent">Scientific Calculator</button>
       </div>
     </header>
@@ -137,8 +150,8 @@
   <!-- Load Topics (Add new topic scripts here!) -->
   <script src="topics/quadratic-explorer.js"></script>
   <script src="topics/sqrt-explorer.js"></script>
-  <!--<script src="topics/projectile-motion.js"></script>
-  <script src="topics/lorentz-force.js"></script>-->
+  <script src="topics/projectile-motion.js"></script>
+  <script src="topics/lorentz-force.js"></script>
 
   <!-- Core App Engine -->
   <script src="app.js"></script>

@@ -37,8 +37,12 @@ window.registerTopic({
     const cx = width / 2;
     const cy = height / 2;
 
+    const themeColors = window.getLabThemeColors
+      ? window.getLabThemeColors()
+      : { grid: "#1e293b", axes: "#64748b", accentPoint: "#34d399" };
+
     // Grid lines
-    ctx.strokeStyle = "#1e293b";
+    ctx.strokeStyle = themeColors.grid;
     ctx.lineWidth = 1;
     for (let x = cx % scale; x < width; x += scale) {
       ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
@@ -48,7 +52,7 @@ window.registerTopic({
     }
 
     // Axes
-    ctx.strokeStyle = "#64748b";
+    ctx.strokeStyle = themeColors.axes;
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(width, cy); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, height); ctx.stroke();
@@ -70,7 +74,7 @@ window.registerTopic({
     if (Math.abs(p.a) >= 1e-6) {
       const vx = -p.b / (2 * p.a);
       const vy = p.a * vx * vx + p.b * vx + p.c;
-      ctx.fillStyle = "#34d399";
+      ctx.fillStyle = themeColors.accentPoint;
       ctx.beginPath();
       ctx.arc(cx + vx * scale, cy - vy * scale, 6, 0, Math.PI * 2);
       ctx.fill();

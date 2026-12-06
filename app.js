@@ -15,6 +15,7 @@
   const resetSimBtn = document.getElementById("resetSimBtn");
 
   const STORAGE_KEY = "mathPhysicsLab.activeTopicId";
+  const THEME_STORAGE_KEY = "mathPhysicsLab.theme";
   const COLOR_STORAGE_PREFIX = "mathPhysicsLab.plotColor.";
   const DEFAULT_PLOT_COLOR = "#38bdf8";
   const PRESET_COLORS = [
@@ -530,6 +531,70 @@
     });
   });
 
+  // Theme Toggle (Light / Dark)
+  const themeToggleBtn = document.getElementById("themeToggleBtn");
+
+  window.getLabThemeColors = function () {
+    const isLight = document.documentElement.dataset.theme === "light";
+    return isLight
+      ? {
+          isLight: true,
+          grid: "#e2e8f0",
+          axes: "#64748b",
+          ticks: "#475569",
+          accentPoint: "#059669",
+          ground: "#94a3b8",
+          fieldStroke: "rgba(71, 85, 105, 0.32)",
+          fieldFill: "rgba(71, 85, 105, 0.45)"
+        }
+      : {
+          isLight: false,
+          grid: "#1e293b",
+          axes: "#64748b",
+          ticks: "#64748b",
+          accentPoint: "#34d399",
+          ground: "#475569",
+          fieldStroke: "rgba(148, 163, 184, 0.25)",
+          fieldFill: "rgba(148, 163, 184, 0.35)"
+        };
+  };
+
+  function applyTheme(theme) {
+    const next = theme === "light" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch (_) {}
+    if (themeToggleBtn) {
+      themeToggleBtn.setAttribute("aria-checked", String(next === "light"));
+      themeToggleBtn.querySelectorAll("[data-theme-opt]").forEach(el => {
+        el.classList.toggle("active", el.dataset.themeOpt === next);
+      });
+    }
+  }
+
+  function getSavedTheme() {
+    if (document.documentElement.dataset.theme === "light") return "light";
+    if (document.documentElement.dataset.theme === "dark") return "dark";
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === "light" || saved === "dark") return saved;
+    } catch (_) {}
+    return "dark";
+  }
+
+  if (themeToggleBtn) {
+    themeToggleBtn.addEventListener("click", (e) => {
+      const opt = e.target.closest("[data-theme-opt]");
+      const current = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+      if (opt && opt.dataset.themeOpt !== current) {
+        applyTheme(opt.dataset.themeOpt);
+      } else {
+        applyTheme(current === "light" ? "dark" : "light");
+      }
+    });
+  }
+
   // Mobile sidebar toggle
   document.getElementById("menuToggle").addEventListener("click", () => {
     document.getElementById("sidebar").classList.toggle("open");
@@ -543,6 +608,7 @@
   });
 
   // Boot app
+  applyTheme(getSavedTheme());
   buildSidebar();
   if (window.LAB_TOPICS.length > 0) {
     selectTopic(getSavedTopicIndex());

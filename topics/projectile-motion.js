@@ -50,8 +50,12 @@ window.registerTopic({
     const scale = Math.min((width - 100) / 140, (height - 90) / 70);
     const plotColor = p.plotColor || "#f59e0b";
 
+    const themeColors = window.getLabThemeColors
+      ? window.getLabThemeColors()
+      : { ground: "#475569" };
+
     // Ground
-    ctx.strokeStyle = "#475569";
+    ctx.strokeStyle = themeColors.ground;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, groundY);
