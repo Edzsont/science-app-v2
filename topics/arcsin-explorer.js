@@ -13,11 +13,12 @@
 
   window.registerTopic({
     id: "arcsin-explorer",
+    categoryKey: "trigonometry",
     category: "Mathematics • Trigonometry",
     title: "Arcsine (arcsin)",
     description: "Explore y = A·arcsin(ωx + φ) + c (or 2πfx + φ) with bounded domain, range, and inverse point solving.",
     animated: false,
-    sliders: T.makeTrigSliders("A - vertical stretch"),
+    sliders: T.makeTrigSliders("A_stretch"),
     onParamChange(p) {
       T.syncFreqMode(p);
     },
@@ -31,17 +32,17 @@
       const dom = getDomainBounds(p);
       const halfRange = Math.abs(p.A) * (Math.PI / 2);
       const domText = dom.empty
-        ? "Empty (|φ| > 1 with ω = 0)"
+        ? window.t("math.domainEmptyPhi")
         : dom.bounded
         ? `[${dom.min.toFixed(2)}, ${dom.max.toFixed(2)}]`
         : "(-∞, +∞)";
       const rangeText = dom.empty
-        ? "Empty"
+        ? window.t("math.empty")
         : `[${(p.c - halfRange).toFixed(2)}, ${(p.c + halfRange).toFixed(2)}]`;
-      return `Scale: A = ${p.A.toFixed(2)}<br>` +
+      return `${window.t("math.scaleA", { val: p.A.toFixed(2) })}<br>` +
              `${T.formatFreqSummary(p)}<br>` +
-             `Domain: ${domText}<br>` +
-             `Range: ${rangeText}`;
+             `${window.t("math.domain", { val: domText })}<br>` +
+             `${window.t("math.range", { val: rangeText })}`;
     },
     getDefaultTrackerX(p) {
       const dom = getDomainBounds(p);
@@ -157,8 +158,8 @@
       }
 
       return dom.empty
-        ? "Undefined (|φ| > 1)"
-        : `Point: (${tx.toFixed(2)}; ${ty.toFixed(2)})`;
+        ? window.t("math.undefinedPhiGt1")
+        : window.t("math.pointReadout", { x: tx.toFixed(2), y: ty.toFixed(2) });
     },
     render(ctx, width, height, p, _simState, view) {
       this.renderBackground(ctx, width, height, view);

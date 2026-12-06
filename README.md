@@ -1,1 +1,101 @@
-# science-app
+# Math & Physics Interactive Lab (`math-physics-lab`)
+
+An interactive, zero-build-step vanilla HTML, CSS, and JavaScript web application for exploring 13 mathematical function families and 2 animated physics simulations on a HiDPI 2D HTML5 Canvas, with live KaTeX formula rendering and a Math.js scientific calculator.
+
+## Features
+
+- **3-Column Workspace**: Collapsible topic navigation sidebar, interactive HiDPI 2D Canvas stage with zoom/pan controls and inline editable `(x; y)` point pills, and an inspector panel with generic formula, multi-tab parameters, plot colors, and live calculated properties.
+- **15 Interactive Topics**:
+  - **Algebra**: Linear, Quadratic (vertex form), Square Root (with `±a`/`±x` switches), n-th Polynomial, Reciprocal (`1/x`).
+  - **Exp & Log**: Exponential, Logarithmic.
+  - **Trigonometry**: Sine, Cosine, Tangent, Arcsine, Arccosine, Arctangent (all with `A`, `ω | f` angular/ordinary frequency toggle, lowercase phase `φ`, and vertical shift `c`).
+  - **Physics**: Projectile Motion in Gravity, Charged Particle in Electric & Magnetic Fields (Lorentz Force).
+- **Multi-Tab Function Comparison**: Plot multiple functions simultaneously (`+` tab button) with independent parameters, colors, draggable curve points, and clickable canvas formula badges.
+- **Internationalization (`i18n.js`)**: Instant topbar language switching (`English`, `Magyar`) with zero page reload and zero loss of current parameters, open tabs, edited points, simulation progress, zoom/pan state, or plot colors.
+- **Light & Dark Themes**: Accessible topbar segmented toggle synced before first paint.
+- **Decimal Input Flexibility**: Sliders pair with text fields supporting both `.` and `,` decimal separators as well as Math.js expressions.
+
+## Project Structure
+
+```text
+.
+├── index.html                   # 3-column layout, KaTeX/Math.js CDNs, i18n + topic script loading
+├── style.css                    # Light/dark CSS variables, topbar, sidebar, canvas overlays, inspector
+├── app.js                       # Core canvas loop, zoom/pan, multi-tab state, inline point editor, i18n wiring
+├── i18n.js                      # Localization engine (LabI18n, t(key, vars), DOM binding, browser detection)
+├── locales/
+│   ├── en.js                    # English dictionary (default fallback)
+│   └── hu.js                    # Hungarian dictionary
+├── topics/
+│   ├── linear-explorer.js
+│   ├── quadratic-explorer.js
+│   ├── sqrt-explorer.js
+│   ├── polynomial-explorer.js
+│   ├── reciprocal-explorer.js
+│   ├── exponential-explorer.js
+│   ├── logarithmic-explorer.js
+│   ├── trig-helpers.js          # Shared trigonometric/wave controls & frequency/phase helpers
+│   ├── sin-explorer.js
+│   ├── cos-explorer.js
+│   ├── tan-explorer.js
+│   ├── arcsin-explorer.js
+│   ├── arccos-explorer.js
+│   ├── arctan-explorer.js
+│   ├── projectile-motion.js
+│   └── lorentz-force.js
+├── archive/                     # Reserved for outdated local files moved rather than deleted
+├── server.js                    # Minimal Express static server on port 3000
+└── package.json                 # Express dependency & Node syntax lint/start scripts
+```
+
+## Requirements & Running Locally
+
+- **Node.js** (only needed for the lightweight static `server.js` Express server; the frontend itself uses zero bundlers or build steps).
+- External runtime libraries loaded via CDN in `index.html`:
+  - KaTeX `0.16.11` (math typography)
+  - Math.js `13.0.3` (calculator & coordinate/parameter expression parsing)
+
+Run locally:
+
+```bash
+npm install
+npm start
+```
+
+Then open `http://localhost:3000`.
+
+## Internationalization (`i18n`) & `localStorage` Persistence
+
+### How Localization Works
+
+- `i18n.js` exposes `window.LabI18n` and `window.t(key, vars)`:
+  - Resolves dotted dictionary keys (e.g. `t("math.vertex", { vx: "1.00", vy: "2.00" })`) with `{placeholder}` interpolation.
+  - Falls back automatically to `"en"` if any key is missing in the active locale, and to the key string if undefined everywhere.
+  - Detects the browser's preferred language (`navigator.languages` / `navigator.language`) on first visit when no saved preference exists, supporting base codes like `hu-HU` -> `hu`.
+  - Updates `document.documentElement.lang`, `document.title`, and elements marked with `data-i18n`, `data-i18n-html`, `data-i18n-placeholder`, `data-i18n-title`, and `data-i18n-aria`.
+- `app.js` binds `#langSelect` in the topbar so changing language re-renders static UI, sidebar categories/titles, active topic badge/description, parameter labels, tab tags, live details, and canvas overlays immediately without resetting active parameters or simulation state.
+
+### Adding Another Language
+
+1. Copy `locales/en.js` to `locales/<code>.js` (for example `locales/de.js`).
+2. Call `window.LabI18n.registerLocale("de", { meta: { code: "de", name: "German", nativeName: "Deutsch" }, ... })` with translated strings while preserving `{placeholder}` tokens and mathematical symbols (`x`, `y`, `A`, `ω`, `f`, `φ`, `v₀`, `θ`, `B`, `E`, `Δ`).
+3. Include `<script src="locales/de.js"></script>` in `index.html` right after `locales/hu.js`. The topbar dropdown populates automatically from registered locales.
+
+### `localStorage` Keys
+
+| Key | Purpose |
+| --- | --- |
+| `mathPhysicsLab.lang` | Persists the user's selected language code (e.g. `"en"`, `"hu"`). |
+| `mathPhysicsLab.theme` | Persists `"dark"` or `"light"` theme preference. |
+| `mathPhysicsLab.activeTopicId` | Restores the last selected topic across reloads (alongside URL `#hash`). |
+| `mathPhysicsLab.sidebarGroups` | Persists expanded/collapsed state of sidebar family submenus keyed by stable `categoryKey`. |
+| `mathPhysicsLab.plotColor.<topicId>` | Saves the custom/preset curve color per topic. |
+
+## History
+
+- **Initial Interactive Lab (`02af5c4`)**: Launched the 3-column workspace, HiDPI Canvas engine, KaTeX formula display, Math.js scientific calculator, and initial Math/Physics topics (`quadratic-explorer`, `sqrt-explorer`, `projectile-motion`, `lorentz-force`).
+- **Light/Dark Theme (`e7bbf62`)**: Added topbar theme switcher and CSS theme variables synced to canvas grid/axis colors.
+- **Multi-Tab Graphing & Zoom/Pan (`6697b92`, `759907f`)**: Added simultaneous multi-tab curve plotting, clickable canvas formula badges, zoom/pan controls, and inspector layout refinements.
+- **Draggable Points & Inline Coordinate Editor (`b5a990d`, `51fd793`, `83d4913`, `743eeef`, `13ac9ed`)**: Added curve-colored draggable points with `(x; y)` labels, inline coordinate editing with offscreen-only auto-centering, vertex-form quadratic parameter-delta tracking, and Parameters `Reset` button.
+- **15-Topic Expansion & Unified Trig Controls (`6292f3a`)**: Added 11 new math explorers (Linear, n-th Polynomial, Reciprocal, Exponential, Logarithmic, Sine, Cosine, Tangent, Arcsine, Arccosine, Arctangent), collapsible sidebar family submenus, shared asymptote rendering, `A` amplitude/scale, lowercase phase `φ`, and `ω | f` frequency switching.
+- **Multi-Language Support (`i18n`)**: Extracted all UI, topic, parameter, live mathematical/physical, and canvas overlay strings into `i18n.js` + `locales/en.js` & `locales/hu.js` with a compact topbar language selector and `mathPhysicsLab.lang` persistence.

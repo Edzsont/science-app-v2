@@ -3,11 +3,12 @@
 
   window.registerTopic({
     id: "arctan-explorer",
+    categoryKey: "trigonometry",
     category: "Mathematics • Trigonometry",
     title: "Arctangent (arctan)",
     description: "Explore y = A·arctan(ωx + φ) + c (or 2πfx + φ) with bounded range and horizontal asymptotes.",
     animated: false,
-    sliders: T.makeTrigSliders("A - vertical stretch"),
+    sliders: T.makeTrigSliders("A_stretch"),
     onParamChange(p) {
       T.syncFreqMode(p);
     },
@@ -22,12 +23,13 @@
       const low = p.c - halfRange;
       const high = p.c + halfRange;
       const asymText = Math.abs(p.A) >= 1e-6
-        ? `Horizontal asymptotes: y = ${low.toFixed(2)}, y = ${high.toFixed(2)}`
-        : `Constant line: y = ${p.c.toFixed(2)}`;
-      return `Scale: A = ${p.A.toFixed(2)}<br>` +
+        ? window.t("math.horizAsymptotesTwo", { low: low.toFixed(2), high: high.toFixed(2) })
+        : window.t("math.constantLineY", { y: p.c.toFixed(2) });
+      const rangeVal = Math.abs(p.A) >= 1e-6 ? `(${low.toFixed(2)}, ${high.toFixed(2)})` : `{${p.c.toFixed(2)}}`;
+      return `${window.t("math.scaleA", { val: p.A.toFixed(2) })}<br>` +
              `${T.formatFreqSummary(p)}<br>` +
-             `Domain: (-∞, +∞)<br>` +
-             `Range: ${Math.abs(p.A) >= 1e-6 ? `(${low.toFixed(2)}, ${high.toFixed(2)})` : `{${p.c.toFixed(2)}}`}<br>` +
+             `${window.t("math.domain", { val: "(-∞, +∞)" })}<br>` +
+             `${window.t("math.range", { val: rangeVal })}<br>` +
              `${asymText}`;
     },
     getDefaultTrackerX(p) {
@@ -122,7 +124,7 @@
         });
       }
 
-      return `Point: (${tx.toFixed(2)}; ${ty.toFixed(2)})`;
+      return window.t("math.pointReadout", { x: tx.toFixed(2), y: ty.toFixed(2) });
     },
     render(ctx, width, height, p, _simState, view) {
       this.renderBackground(ctx, width, height, view);

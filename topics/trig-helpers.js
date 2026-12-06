@@ -9,12 +9,16 @@
     return p && p.freqMode === "f" ? 2 * Math.PI * freq : freq;
   }
 
-  function makeTrigSliders(ampLabel) {
+  function makeTrigSliders(ampKey) {
+    const resolvedAmpKey = ampKey === "A_stretch" || ampKey === "A_amp"
+      ? `topics.trig.sliders.${ampKey}`
+      : (ampKey && ampKey.indexOf("stretch") !== -1 ? "topics.trig.sliders.A_stretch" : "topics.trig.sliders.A_amp");
     return [
-      { id: "A", label: ampLabel || "A - amplitude", min: -5, max: 5, step: 0.05, default: 1, unit: "" },
+      { id: "A", labelKey: resolvedAmpKey, label: ampKey || "A - amplitude", min: -5, max: 5, step: 0.05, default: 1, unit: "" },
       {
         id: "freqMode",
         type: "toggle",
+        labelKey: "topics.trig.sliders.freqMode",
         label: "frequency mode",
         default: "omega",
         options: [
@@ -26,7 +30,8 @@
         id: "freq",
         label: "ω - angular frequency",
         getLabel(p) {
-          return p && p.freqMode === "f" ? "f - frequency" : "ω - angular frequency";
+          const key = p && p.freqMode === "f" ? "topics.trig.sliders.freqF" : "topics.trig.sliders.freqOmega";
+          return window.t ? window.t(key) : (p && p.freqMode === "f" ? "f - frequency" : "ω - angular frequency");
         },
         min: -6,
         max: 6,
@@ -34,8 +39,8 @@
         default: 1,
         unit: ""
       },
-      { id: "phi", label: "φ - phase", min: -6.28, max: 6.28, step: 0.05, default: 0, unit: "" },
-      { id: "c", label: "c - vertical shift", min: -8, max: 8, step: 0.1, default: 0, unit: "" }
+      { id: "phi", labelKey: "topics.trig.sliders.phi", label: "φ - phase", min: -6.28, max: 6.28, step: 0.05, default: 0, unit: "" },
+      { id: "c", labelKey: "topics.trig.sliders.c", label: "c - vertical shift", min: -8, max: 8, step: 0.1, default: 0, unit: "" }
     ];
   }
 
@@ -112,8 +117,13 @@
   function formatFreqSummary(p) {
     const omega = getOmega(p);
     const fVal = omega / (2 * Math.PI);
-    return `ω = ${omega.toFixed(2)} rad, f = ${fVal.toFixed(3)} Hz<br>` +
-           `Phase: φ = ${Number(p.phi).toFixed(2)} rad`;
+    const freqLine = window.t
+      ? window.t("math.freqSummary", { omega: omega.toFixed(2), f: fVal.toFixed(3) })
+      : `ω = ${omega.toFixed(2)} rad, f = ${fVal.toFixed(3)} Hz`;
+    const phaseLine = window.t
+      ? window.t("math.phaseRad", { phi: Number(p.phi).toFixed(2) })
+      : `Phase: φ = ${Number(p.phi).toFixed(2)} rad`;
+    return `${freqLine}<br>${phaseLine}`;
   }
 
   window.TrigLabHelpers = {

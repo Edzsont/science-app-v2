@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Math & Physics Interactive Lab</title>
+  <title data-i18n="app.pageTitle">Math & Physics Interactive Lab</title>
   <link rel="stylesheet" href="style.css" />
   <!-- KaTeX for crisp math rendering -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
@@ -33,17 +33,18 @@
     <!-- Top Header -->
     <header class="topbar">
       <div class="brand">
-        <button id="menuToggle" class="icon-btn mobile-only" aria-label="Toggle Topics">&#9776;</button>
+        <button id="menuToggle" class="icon-btn mobile-only" aria-label="Toggle Topics" data-i18n-aria="ui.toggleTopicsAria">&#9776;</button>
         <span class="logo-dot"></span>
-        <h1>Math &amp; Physics Lab</h1>
+        <h1 data-i18n="app.brandTitle">Math &amp; Physics Lab</h1>
       </div>
       <div class="header-actions">
+        <select id="langSelect" class="lang-select" aria-label="Select language" data-i18n-aria="ui.langSelectAria"></select>
         <button id="themeToggleBtn" class="theme-switch" type="button" role="switch" aria-checked="false"
-          aria-label="Toggle light or dark mode">
-          <span class="theme-switch-option" data-theme-opt="light">Light</span>
-          <span class="theme-switch-option active" data-theme-opt="dark">Dark</span>
+          aria-label="Toggle light or dark mode" data-i18n-aria="ui.themeSwitchAria">
+          <span class="theme-switch-option" data-theme-opt="light" data-i18n="ui.themeLight">Light</span>
+          <span class="theme-switch-option active" data-theme-opt="dark" data-i18n="ui.themeDark">Dark</span>
         </button>
-        <button id="calcToggleBtn" class="btn btn-accent">Scientific Calculator</button>
+        <button id="calcToggleBtn" class="btn btn-accent" data-i18n="ui.openCalc">Scientific Calculator</button>
       </div>
     </header>
 
@@ -51,7 +52,7 @@
     <div class="workspace">
       <!-- Left Sidebar: Topic Navigation -->
       <aside id="sidebar" class="sidebar">
-        <div class="sidebar-header">Topics &amp; Lessons</div>
+        <div class="sidebar-header" data-i18n="ui.topicsHeader">Topics &amp; Lessons</div>
         <nav id="topicNav" class="topic-nav"></nav>
       </aside>
 
@@ -59,12 +60,12 @@
       <main class="stage">
         <div class="stage-header">
           <div>
-            <span id="topicCategoryBadge" class="badge">Math</span>
-            <h2 id="topicTitle">Loading...</h2>
+            <span id="topicCategoryBadge" class="badge" data-i18n="app.mathBadge">Math</span>
+            <h2 id="topicTitle" data-i18n="app.loading">Loading...</h2>
           </div>
           <div class="stage-controls" id="simTransportControls" style="display: none;">
-            <button id="playPauseBtn" class="btn btn-primary">Pause</button>
-            <button id="resetSimBtn" class="btn btn-secondary">Reset</button>
+            <button id="playPauseBtn" class="btn btn-primary" data-i18n="ui.pause">Pause</button>
+            <button id="resetSimBtn" class="btn btn-secondary" data-i18n="ui.reset">Reset</button>
           </div>
         </div>
         <p id="topicDescription" class="topic-desc"></p>
@@ -74,19 +75,21 @@
           <div id="canvasOverlayReadout" class="overlay-readout"></div>
           <div id="canvasFormulaOverlay" class="canvas-formula-overlay" aria-live="polite"></div>
           <div id="canvasZoomControls" class="canvas-zoom-controls" style="display: none;">
-            <button id="zoomInBtn" type="button" class="zoom-ctrl-btn" title="Zoom in" aria-label="Zoom in">+</button>
+            <button id="zoomInBtn" type="button" class="zoom-ctrl-btn" title="Zoom in" aria-label="Zoom in"
+              data-i18n-title="ui.zoomInTitle" data-i18n-aria="ui.zoomInAria">+</button>
             <button id="zoomResetBtn" type="button" class="zoom-ctrl-btn zoom-reset-btn" title="Reset zoom and pan"
-              aria-label="Reset zoom and pan">100%</button>
+              aria-label="Reset zoom and pan" data-i18n-title="ui.zoomResetTitle"
+              data-i18n-aria="ui.zoomResetAria">100%</button>
             <button id="zoomOutBtn" type="button" class="zoom-ctrl-btn" title="Zoom out"
-              aria-label="Zoom out">&minus;</button>
+              aria-label="Zoom out" data-i18n-title="ui.zoomOutTitle" data-i18n-aria="ui.zoomOutAria">&minus;</button>
           </div>
           <div id="pointLabelEditor" class="point-label-editor" style="display: none;">
             <span class="point-editor-paren">(</span>
             <input id="pointEditorX" type="text" inputmode="decimal" class="point-editor-input"
-              aria-label="Point x coordinate" autocomplete="off" />
+              aria-label="Point x coordinate" data-i18n-aria="ui.pointXAria" autocomplete="off" />
             <span class="point-editor-sep">;</span>
             <input id="pointEditorY" type="text" inputmode="decimal" class="point-editor-input"
-              aria-label="Point y coordinate" autocomplete="off" />
+              aria-label="Point y coordinate" data-i18n-aria="ui.pointYAria" autocomplete="off" />
             <span class="point-editor-paren">)</span>
           </div>
         </div>
@@ -95,27 +98,29 @@
       <!-- Right Panel: Formula, Sliders & Live Details -->
       <aside class="inspector">
         <section class="card formula-card">
-          <h3>Formula</h3>
+          <h3 data-i18n="ui.formulaHeading">Formula</h3>
           <div id="genericFormulaDisplay" class="generic-formula-box"></div>
         </section>
 
         <section class="card sliders-card">
           <div class="sliders-card-header">
-            <h3>Parameters</h3>
+            <h3 data-i18n="ui.parametersHeading">Parameters</h3>
             <div class="sliders-card-actions">
               <button id="resetParamsBtn" class="reset-params-btn" type="button" title="Reset parameters to defaults"
-                aria-label="Reset parameters to defaults">Reset</button>
+                aria-label="Reset parameters to defaults" data-i18n="ui.resetParams"
+                data-i18n-title="ui.resetParamsTitle" data-i18n-aria="ui.resetParamsAria">Reset</button>
               <button id="addParamTabBtn" class="add-tab-btn" type="button" title="Add new parameter tab and graph"
-                aria-label="Add new parameter tab and graph" style="display: none;">+</button>
+                aria-label="Add new parameter tab and graph" data-i18n-title="ui.addTabTitle"
+                data-i18n-aria="ui.addTabAria" style="display: none;">+</button>
             </div>
           </div>
           <div id="paramTabsBar" class="param-tabs-bar" role="tablist" aria-label="Parameter sets"
-            style="display: none;"></div>
+            data-i18n-aria="ui.paramTabsAria" style="display: none;"></div>
           <div id="slidersContainer" class="sliders-list"></div>
         </section>
 
         <section class="card live-details-card">
-          <h3>Live Formula &amp; Details</h3>
+          <h3 data-i18n="ui.liveDetailsHeading">Live Formula &amp; Details</h3>
           <div id="formulaDisplay" class="formula-box"></div>
           <div id="liveValuesDisplay" class="live-values"></div>
         </section>
@@ -125,13 +130,13 @@
     <!-- Collapsible Floating Scientific Calculator -->
     <div id="calculatorDrawer" class="calc-drawer hidden">
       <div class="calc-header">
-        <span>Scientific Calculator</span>
+        <span data-i18n="ui.calcTitle">Scientific Calculator</span>
         <button id="closeCalcBtn" class="icon-btn">&times;</button>
       </div>
       <div class="calc-body">
         <div id="calcHistory" class="calc-history"></div>
         <input type="text" id="calcInput" class="calc-input" placeholder="e.g. nthRoot(27, 3) + log(32, 2)"
-          autocomplete="off" />
+          data-i18n-placeholder="ui.calcPlaceholder" autocomplete="off" />
         <div id="calcResult" class="calc-result">= 0</div>
         <div class="calc-keypad">
           <button data-insert="sin(">sin</button>
@@ -169,13 +174,18 @@
           <button data-insert="(">(</button>
           <button data-insert=")">)</button>
 
-          <button data-action="eval" class="key-equals" style="grid-column: span 4;">Calculate (=)</button>
+          <button data-action="eval" class="key-equals" style="grid-column: span 4;" data-i18n="ui.calcEquals">Calculate (=)</button>
         </div>
-        <p class="calc-hint">Tip: Use <code>nthRoot(x, n)</code> for n-th root and <code>log(x, base)</code> for any
+        <p class="calc-hint" data-i18n-html="ui.calcHintHtml">Tip: Use <code>nthRoot(x, n)</code> for n-th root and <code>log(x, base)</code> for any
           base logarithm.</p>
       </div>
     </div>
   </div>
+
+  <!-- Localization Engine & Dictionaries -->
+  <script src="i18n.js"></script>
+  <script src="locales/en.js"></script>
+  <script src="locales/hu.js"></script>
 
   <!-- Load Topics (Add new topic scripts here!) -->
   <script src="topics/linear-explorer.js"></script>

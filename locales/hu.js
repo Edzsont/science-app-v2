@@ -1,0 +1,251 @@
+window.LabI18n.registerLocale("hu", {
+  meta: {
+    code: "hu",
+    name: "Hungarian",
+    nativeName: "Magyar"
+  },
+  app: {
+    pageTitle: "Matematika és Fizika Interaktív Labor",
+    brandTitle: "Matek & Fizika Labor",
+    loading: "Betöltés...",
+    mathBadge: "Matek"
+  },
+  ui: {
+    toggleTopicsAria: "Témakörök váltása",
+    themeSwitchAria: "Világos vagy sötét mód váltása",
+    themeLight: "Világos",
+    themeDark: "Sötét",
+    langSelectAria: "Nyelv kiválasztása",
+    openCalc: "Tudományos számológép",
+    topicsHeader: "Témakörök és leckék",
+    pause: "Szünet",
+    play: "Indítás",
+    reset: "Visszaállítás",
+    zoomInTitle: "Nagyítás",
+    zoomInAria: "Nagyítás",
+    zoomResetTitle: "Nagyítás és eltolás alaphelyzetbe",
+    zoomResetAria: "Nagyítás és eltolás alaphelyzetbe",
+    zoomOutTitle: "Kicsinyítés",
+    zoomOutAria: "Kicsinyítés",
+    formulaHeading: "Képlet",
+    parametersHeading: "Paraméterek",
+    liveDetailsHeading: "Aktuális képlet és adatok",
+    resetParams: "Alaphelyzet",
+    resetParamsTitle: "Paraméterek visszaállítása az alapértékekre",
+    resetParamsAria: "Paraméterek visszaállítása az alapértékekre",
+    addTabTitle: "Új paraméterlap és grafikon hozzáadása",
+    addTabAria: "Új paraméterlap és grafikon hozzáadása",
+    paramTabsAria: "Paraméterkészletek",
+    graphTabLabel: "{n}. grafikon",
+    removeTabTitle: "{label} eltávolítása",
+    paramValueAria: "{label} értéke",
+    plotColor: "Görbe színe",
+    customColorAria: "Egyéni görbeszín",
+    selectColorAria: "Szín kiválasztása: {hex}",
+    pointXAria: "Pont x koordinátája",
+    pointYAria: "Pont y koordinátája",
+    calcTitle: "Tudományos számológép",
+    calcPlaceholder: "pl. nthRoot(27, 3) + log(32, 2)",
+    calcEquals: "Számítás (=)",
+    calcHintHtml: "Tipp: Használd az <code>nthRoot(x, n)</code> függvényt n-edik gyökhöz és a <code>log(x, alap)</code> függvényt tetszőleges alapú logaritmushoz.",
+    calcError: "Hiba: Érvénytelen kifejezés"
+  },
+  categories: {
+    algebra: "Matematika • Algebra",
+    expLog: "Matematika • Exp. és Log.",
+    trigonometry: "Matematika • Trigonometria",
+    kinematics: "Fizika • Kinematika",
+    electromagnetism: "Fizika • Elektromágnesesség"
+  },
+  math: {
+    pointReadout: "Pont: ({x}; {y})",
+    pointWithDomain: "Pont: ({x}; {y}) | Ért. tart.: {domain}",
+    pointExcludingX: "Pont: ({x}; {y}) | x ≠ {vx}",
+    slope: "Meredekség: m = {m}",
+    yIntercept: "y-tengelymetszet: (0, {y})",
+    xIntercept: "Zérushely: ({x}, 0)",
+    xInterceptAll: "Zérushely: minden valós x",
+    xInterceptsAll: "Zérushelyek: minden valós x",
+    xInterceptRangeAll: "Zérushely: minden x > {vx}",
+    allXInDomain: "Minden x ∈ {domain}",
+    noXIntercept: "Nincs zérushely",
+    noXIntercepts: "Nincs zérushely",
+    noRealYIntercept: "Nincs y-tengelymetszet (x = 0 kívül esik)",
+    noRealYInterceptSqrt: "Nincs valós y-tengelymetszet (x = 0 kívül esik)",
+    strictlyIncreasing: "Szigorúan monoton növekvő",
+    strictlyDecreasing: "Szigorúan monoton csökkenő",
+    constantHorizontal: "Konstans (vízszintes)",
+    constantLineA0: "Konstans egyenes (a = 0)",
+    vertex: "Csúcspont: ({vx}, {vy})",
+    axisOfSymmetry: "Szimmetriatengely: x = {vx}",
+    rootsTwo: "Zérushelyek: x₁ = {r1}, x₂ = {r2}",
+    doubleRoot: "Kétszeres zérushely: x = {x}",
+    realRoot: "Valós zérushely: x = {x}",
+    multiplicityRoot: "Zérushely ({n}. multiplicitás): x = {x}",
+    noRealRoots: "Nincs valós zérushely",
+    endpoint: "Kezdőpont: ({x}, {y})",
+    domain: "Értelmezési tartomány: {val}",
+    range: "Értékkészlet: {val}",
+    degreeSummary: "Fokszám: n = {n} ({parity})",
+    evenPower: "Páros kitevő (szimmetrikus)",
+    oddPower: "Páratlan kitevő",
+    anchor: "Viszonyítási pont: ({x}, {y})",
+    inflectionPoint: "Inflexiós pont: ({x}, {y})",
+    degenerateLine: "Elfajult egyenes (a = 0, x ≠ {vx})",
+    verticalAsymptote: "Függőleges aszimptota: x = {x}",
+    horizontalAsymptote: "Vízszintes aszimptota: y = {y}",
+    noXIntHorizAsym: "Nincs zérushely (y = 0 aszimptota)",
+    noYIntVertAsym: "Nincs y-tengelymetszet (x = 0 aszimptota)",
+    expGrowth: "Exponenciális növekedés",
+    expDecay: "Exponenciális csökkenés",
+    expConstant: "Konstans",
+    undefinedBaseOne: "Nem értelmezett d = 1 alapnál",
+    logBaseOneReq: "Feltétel: d > 0 és d ≠ 1",
+    amplitude: "Amplitúdó: |A| = {val}",
+    scaleA: "Nyújtás: A = {val}",
+    freqSummary: "ω = {omega} rad, f = {f} Hz",
+    phaseRad: "Fáziseltolás: φ = {phi} rad",
+    period: "Periódus: T = {T}",
+    constantOmegaZero: "Konstans (ω = 0)",
+    tanAsymptotes: "Aszimptoták: x = {x0} + k·{step}",
+    tanUndefinedEverywhere: "Mindenütt értelmezetlen",
+    noAsymptotes: "Nincsenek aszimptoták",
+    domainEmptyPhi: "Üres (|φ| > 1 és ω = 0)",
+    empty: "Üres",
+    undefinedPhiGt1: "Értelmezetlen (|φ| > 1)",
+    constantLineY: "Konstans egyenes: y = {y}",
+    horizAsymptotesTwo: "Vízszintes aszimptoták: y = {low}, y = {high}"
+  },
+  physics: {
+    maxHeight: "Maximális magasság: {val} m",
+    totalRange: "Teljes lőtáv: {val} m",
+    flightTime: "Repülési idő: {val} s",
+    projectileOverlay: "t = {t}s | x = {x}m, y = {y}m",
+    chargeVal: "Töltés: q = {q} C",
+    particleSpeed: "Részecske sebessége: |v| = {v} m/s",
+    lorentzOverlay: "Pozíció: ({x}, {y}) | B = {B} T, E = {E} N/C"
+  },
+  topics: {
+    "linear-explorer": {
+      title: "Lineáris függvény",
+      description: "Állítsd az m meredekséget és a b tengelymetszetet az f(x) = mx + b egyenes, a növekedés és a tengelymetszetek vizsgálatához.",
+      sliders: {
+        m: "m - meredekség",
+        b: "b - y-tengelymetszet"
+      }
+    },
+    "quadratic-explorer": {
+      title: "Másodfokú függvény",
+      description: "Állítsd az a, b és c paramétereket az f(x) = a(x + b)² + c parabola eltolásának, nyújtásának és tükrözésének vizsgálatához.",
+      sliders: {
+        a: "a - függőleges nyújtás",
+        b: "b - vízszintes eltolás",
+        c: "c - függőleges eltolás"
+      }
+    },
+    "sqrt-explorer": {
+      title: "Négyzetgyök-függvény",
+      description: "Állítsd az a, b, c paramétereket és a ±a, ±x kapcsolókat az f(x) = ±a√(±x + b) + c tükrözéseinek és értelmezési tartományának vizsgálatához.",
+      sliders: {
+        signA: "a előjele - függőleges tükrözés",
+        a: "a - függőleges nyújtás",
+        signX: "x előjele - vízszintes tükrözés",
+        b: "b - vízszintes eltolás",
+        c: "c - függőleges eltolás"
+      }
+    },
+    "polynomial-explorer": {
+      title: "n-edfokú polinom",
+      description: "Állítsd az n fokszámot, az a nyújtást és a b, c eltolásokat az f(x) = a(x + b)ⁿ + c páros és páratlan hatványainak megfigyeléséhez.",
+      sliders: {
+        n: "n - fokszám",
+        a: "a - függőleges nyújtás",
+        b: "b - vízszintes eltolás",
+        c: "c - függőleges eltolás"
+      }
+    },
+    "reciprocal-explorer": {
+      title: "Reciprok függvény (1/x)",
+      description: "Állítsd az a szorzót és a b, c eltolásokat a hiperbolaágak, az aszimptoták és a kizárt értékek vizsgálatához.",
+      sliders: {
+        a: "a - függőleges nyújtás",
+        b: "b - vízszintes eltolás",
+        c: "c - függőleges eltolás"
+      }
+    },
+    "exponential-explorer": {
+      title: "Exponenciális függvény",
+      description: "Állítsd a d alapot, az a nyújtást és a b, c eltolásokat az exponenciális növekedés, csökkenés és aszimptota vizsgálatához.",
+      sliders: {
+        d: "d - alap",
+        a: "a - függőleges nyújtás",
+        b: "b - vízszintes eltolás",
+        c: "c - függőleges eltolás"
+      }
+    },
+    "logarithmic-explorer": {
+      title: "Logaritmusfüggvény",
+      description: "Állítsd a d alapot, az a nyújtást és a b, c eltolásokat a logaritmusgörbe, a függőleges aszimptota és az értelmezési tartomány vizsgálatához.",
+      sliders: {
+        d: "d - alap",
+        a: "a - függőleges nyújtás",
+        b: "b - vízszintes eltolás",
+        c: "c - függőleges eltolás"
+      }
+    },
+    trig: {
+      sliders: {
+        A_amp: "A - amplitúdó",
+        A_stretch: "A - függőleges nyújtás",
+        freqMode: "frekvencia mód",
+        freqOmega: "ω - körfrekvencia",
+        freqF: "f - frekvencia",
+        phi: "φ - fáziseltolás",
+        c: "c - függőleges eltolás"
+      }
+    },
+    "sin-explorer": {
+      title: "Szinusz (sin)",
+      description: "Vizsgáld az y = A·sin(ωx + φ) + c (vagy 2πfx + φ) hullámot az A amplitúdó, ω / f frekvencia, φ fázis és c eltolás segítségével."
+    },
+    "cos-explorer": {
+      title: "Koszinusz (cos)",
+      description: "Vizsgáld az y = A·cos(ωx + φ) + c (vagy 2πfx + φ) hullámot az A amplitúdó, ω / f frekvencia, φ fázis és c eltolás segítségével."
+    },
+    "tan-explorer": {
+      title: "Tangens (tan)",
+      description: "Vizsgáld az y = A·tan(ωx + φ) + c (vagy 2πfx + φ) görbét, a függőleges aszimptotákat, a π/|ω| periódust és a főértékágat."
+    },
+    "arcsin-explorer": {
+      title: "Arkusz szinusz (arcsin)",
+      description: "Vizsgáld az y = A·arcsin(ωx + φ) + c (vagy 2πfx + φ) korlátos értelmezési tartományát, értékkészletét és inverz pontkeresését."
+    },
+    "arccos-explorer": {
+      title: "Arkusz koszinusz (arccos)",
+      description: "Vizsgáld az y = A·arccos(ωx + φ) + c (vagy 2πfx + φ) korlátos értelmezési tartományát, értékkészletét és inverz pontkeresését."
+    },
+    "arctan-explorer": {
+      title: "Arkusz tangens (arctan)",
+      description: "Vizsgáld az y = A·arctan(ωx + φ) + c (vagy 2πfx + φ) korlátos értékkészletét és vízszintes aszimptotáit."
+    },
+    "projectile-motion": {
+      title: "Ferdepályás hajítás",
+      description: "Indíts el egy testet homogén gravitációs térben, és figyeld meg a parabolapályát, a lőtávot és a csúcsmagasságot.",
+      sliders: {
+        v0: "Kezdősebesség (v₀)",
+        angle: "Kilövési szög (θ)",
+        g: "Gravitáció (g)"
+      }
+    },
+    "lorentz-force": {
+      title: "Töltött részecske elektromos és mágneses térben",
+      description: "Figyeld meg, hogyan térül el a mozgó töltés mágneses térben (B), és hogyan gyorsul függőleges elektromos térben (E).",
+      sliders: {
+        q: "Töltés (q)",
+        B: "Mágneses indukció (B_z)",
+        E: "Elektromos térerősség (E_y)",
+        v0: "Kezdősebesség (v_x)"
+      }
+    }
+  }
+});

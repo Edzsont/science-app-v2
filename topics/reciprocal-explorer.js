@@ -1,5 +1,6 @@
 window.registerTopic({
   id: "reciprocal-explorer",
+  categoryKey: "algebra",
   category: "Mathematics • Algebra",
   title: "Reciprocal (1/x)",
   genericFormula: String.raw`f(x) = \frac{a}{x + b} + c`,
@@ -26,18 +27,18 @@ window.registerTopic({
     const vx = -p.b;
     const hy = p.c;
     if (Math.abs(p.a) < 1e-6) {
-      return `Degenerate line (a = 0, x ≠ ${vx.toFixed(2)})<br>y = ${hy.toFixed(2)}`;
+      return `${window.t("math.degenerateLine", { vx: vx.toFixed(2) })}<br>y = ${hy.toFixed(2)}`;
     }
     const xInt = Math.abs(p.c) >= 1e-6
-      ? `x-intercept: (${(-p.a / p.c - p.b).toFixed(2)}, 0)`
-      : "No x-intercept (horizontal asymptote y = 0)";
+      ? window.t("math.xIntercept", { x: (-p.a / p.c - p.b).toFixed(2) })
+      : window.t("math.noXIntHorizAsym");
     const yInt = Math.abs(p.b) >= 1e-6
-      ? `y-intercept: (0, ${(p.a / p.b + p.c).toFixed(2)})`
-      : "No y-intercept (vertical asymptote x = 0)";
-    return `Vertical asymptote: x = ${vx.toFixed(2)}<br>` +
-           `Horizontal asymptote: y = ${hy.toFixed(2)}<br>` +
-           `Domain: x ≠ ${vx.toFixed(2)}<br>` +
-           `Range: y ≠ ${hy.toFixed(2)}<br>` +
+      ? window.t("math.yIntercept", { y: (p.a / p.b + p.c).toFixed(2) })
+      : window.t("math.noYIntVertAsym");
+    return `${window.t("math.verticalAsymptote", { x: vx.toFixed(2) })}<br>` +
+           `${window.t("math.horizontalAsymptote", { y: hy.toFixed(2) })}<br>` +
+           `${window.t("math.domain", { val: `x ≠ ${vx.toFixed(2)}` })}<br>` +
+           `${window.t("math.range", { val: `y ≠ ${hy.toFixed(2)}` })}<br>` +
            `${xInt}<br>${yInt}`;
   },
   getDefaultTrackerX(p) {
@@ -157,7 +158,11 @@ window.registerTopic({
       });
     }
 
-    return `Point: (${tx.toFixed(2)}; ${ty.toFixed(2)}) | x ≠ ${(-p.b).toFixed(2)}`;
+    return window.t("math.pointExcludingX", {
+      x: tx.toFixed(2),
+      y: ty.toFixed(2),
+      vx: (-p.b).toFixed(2)
+    });
   },
   render(ctx, width, height, p, _simState, view) {
     this.renderBackground(ctx, width, height, view);

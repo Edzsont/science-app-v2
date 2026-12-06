@@ -1,5 +1,6 @@
 window.registerTopic({
   id: "linear-explorer",
+  categoryKey: "algebra",
   category: "Mathematics • Algebra",
   title: "Linear Function",
   genericFormula: String.raw`f(x) = mx + b`,
@@ -24,19 +25,19 @@ window.registerTopic({
     return String.raw`f(x) = ${slopeTerm}${interceptTerm}`;
   },
   getLiveValuesHTML(p) {
-    let xIntText = "No x-intercept";
+    let xIntText = window.t("math.noXIntercept");
     if (Math.abs(p.m) >= 1e-6) {
-      xIntText = `x-intercept: (${(-p.b / p.m).toFixed(2)}, 0)`;
+      xIntText = window.t("math.xIntercept", { x: (-p.b / p.m).toFixed(2) });
     } else if (Math.abs(p.b) < 1e-6) {
-      xIntText = "x-intercept: All real x";
+      xIntText = window.t("math.xInterceptAll");
     }
     const trend = p.m > 1e-6
-      ? "Strictly increasing"
+      ? window.t("math.strictlyIncreasing")
       : p.m < -1e-6
-      ? "Strictly decreasing"
-      : "Constant (horizontal)";
-    return `Slope: m = ${p.m.toFixed(2)}<br>` +
-           `y-intercept: (0, ${p.b.toFixed(2)})<br>` +
+      ? window.t("math.strictlyDecreasing")
+      : window.t("math.constantHorizontal");
+    return `${window.t("math.slope", { m: p.m.toFixed(2) })}<br>` +
+           `${window.t("math.yIntercept", { y: p.b.toFixed(2) })}<br>` +
            `${xIntText}<br>` +
            `${trend}`;
   },
@@ -115,7 +116,7 @@ window.registerTopic({
       });
     }
 
-    return `Point: (${tx.toFixed(2)}; ${ty.toFixed(2)})`;
+    return window.t("math.pointReadout", { x: tx.toFixed(2), y: ty.toFixed(2) });
   },
   render(ctx, width, height, p, _simState, view) {
     this.renderBackground(ctx, width, height, view);

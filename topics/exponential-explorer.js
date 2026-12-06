@@ -1,5 +1,6 @@
 window.registerTopic({
   id: "exponential-explorer",
+  categoryKey: "expLog",
   category: "Mathematics • Exp & Log",
   title: "Exponential Function",
   genericFormula: String.raw`f(x) = a \cdot d^{x + b} + c`,
@@ -31,10 +32,10 @@ window.registerTopic({
   },
   getLiveValuesHTML(p) {
     const d = Math.max(1e-4, p.d);
-    let behavior = "Constant";
+    let behavior = window.t("math.expConstant");
     if (Math.abs(p.a) >= 1e-6 && Math.abs(d - 1) >= 1e-6) {
       const growing = (d > 1 && p.a > 0) || (d < 1 && p.a < 0);
-      behavior = growing ? "Exponential growth" : "Exponential decay";
+      behavior = growing ? window.t("math.expGrowth") : window.t("math.expDecay");
     }
     const rangeText = p.a > 1e-6
       ? `(${p.c.toFixed(2)}, +∞)`
@@ -42,19 +43,19 @@ window.registerTopic({
       ? `(-∞, ${p.c.toFixed(2)})`
       : `{${p.c.toFixed(2)}}`;
 
-    let xIntText = "No x-intercept";
+    let xIntText = window.t("math.noXIntercept");
     if (Math.abs(p.a) >= 1e-6 && Math.abs(d - 1) >= 1e-6 && -p.c / p.a > 1e-12) {
       const xInt = Math.log(-p.c / p.a) / Math.log(d) - p.b;
-      xIntText = `x-intercept: (${xInt.toFixed(2)}, 0)`;
+      xIntText = window.t("math.xIntercept", { x: xInt.toFixed(2) });
     }
     const yInt = p.a * Math.pow(d, p.b) + p.c;
 
-    return `Horizontal asymptote: y = ${p.c.toFixed(2)}<br>` +
-           `Domain: (-∞, +∞)<br>` +
-           `Range: ${rangeText}<br>` +
+    return `${window.t("math.horizontalAsymptote", { y: p.c.toFixed(2) })}<br>` +
+           `${window.t("math.domain", { val: "(-∞, +∞)" })}<br>` +
+           `${window.t("math.range", { val: rangeText })}<br>` +
            `${behavior}<br>` +
            `${xIntText}<br>` +
-           `y-intercept: (0, ${yInt.toFixed(2)})`;
+           `${window.t("math.yIntercept", { y: yInt.toFixed(2) })}`;
   },
   getDefaultTrackerX(p) {
     return -p.b;
@@ -146,7 +147,7 @@ window.registerTopic({
       });
     }
 
-    return `Point: (${tx.toFixed(2)}; ${ty.toFixed(2)})`;
+    return window.t("math.pointReadout", { x: tx.toFixed(2), y: ty.toFixed(2) });
   },
   render(ctx, width, height, p, _simState, view) {
     this.renderBackground(ctx, width, height, view);

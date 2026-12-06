@@ -1,5 +1,6 @@
 window.registerTopic({
   id: "lorentz-force",
+  categoryKey: "electromagnetism",
   category: "Physics • Electromagnetism",
   title: "Charged Particle in Electric & Magnetic Fields",
   description: "Observe how a moving charged particle curves in a magnetic field (B) and accelerates in a vertical electric field (E).",
@@ -21,7 +22,8 @@ window.registerTopic({
   },
   getLiveValuesHTML(p, state) {
     const speed = Math.hypot(state.vx || p.v0, state.vy || 0);
-    return `Charge q = ${p.q} C<br>Particle Speed |v| = ${speed.toFixed(1)} m/s`;
+    return `${window.t("physics.chargeVal", { q: p.q })}<br>` +
+           `${window.t("physics.particleSpeed", { v: speed.toFixed(1) })}`;
   },
   step(dt, p, state, width, height) {
     if (!state.initialized) {
@@ -101,6 +103,11 @@ window.registerTopic({
     ctx.arc(state.x, state.y, 8, 0, Math.PI * 2);
     ctx.fill();
 
-    return `Pos: (${Math.round(state.x)}, ${Math.round(state.y)}) | B = ${p.B} T, E = ${p.E} N/C`;
+    return window.t("physics.lorentzOverlay", {
+      x: Math.round(state.x),
+      y: Math.round(state.y),
+      B: p.B,
+      E: p.E
+    });
   }
 });

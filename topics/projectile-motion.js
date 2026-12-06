@@ -1,5 +1,6 @@
 window.registerTopic({
   id: "projectile-motion",
+  categoryKey: "kinematics",
   category: "Physics • Kinematics",
   title: "Projectile Motion in Gravity",
   defaultColor: "#f59e0b",
@@ -27,7 +28,9 @@ window.registerTopic({
     const tFlight = (2 * vy) / p.g;
     const maxH = (vy * vy) / (2 * p.g);
     const range = vx * tFlight;
-    return `Max Height: ${maxH.toFixed(2)} m<br>Total Range: ${range.toFixed(2)} m<br>Flight Time: ${tFlight.toFixed(2)} s`;
+    return `${window.t("physics.maxHeight", { val: maxH.toFixed(2) })}<br>` +
+           `${window.t("physics.totalRange", { val: range.toFixed(2) })}<br>` +
+           `${window.t("physics.flightTime", { val: tFlight.toFixed(2) })}`;
   },
   step(dt, p, state) {
     const rad = (p.angle * Math.PI) / 180;
@@ -91,6 +94,10 @@ window.registerTopic({
     ctx.arc(bx, by, 8, 0, Math.PI * 2);
     ctx.fill();
 
-    return `t = ${state.t.toFixed(2)}s | x = ${x.toFixed(1)}m, y = ${y.toFixed(1)}m`;
+    return window.t("physics.projectileOverlay", {
+      t: state.t.toFixed(2),
+      x: x.toFixed(1),
+      y: y.toFixed(1)
+    });
   }
 });

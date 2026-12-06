@@ -1,5 +1,6 @@
 window.registerTopic({
   id: "sqrt-explorer",
+  categoryKey: "algebra",
   category: "Mathematics • Algebra",
   title: "Square Root Function Explorer",
   genericFormula: String.raw`f(x) = \pm a\sqrt{\pm x + b} + c`,
@@ -72,24 +73,24 @@ window.registerTopic({
       ? `(-∞, ${startY.toFixed(2)}]`
       : `{${startY.toFixed(2)}}`;
 
-    let xInterceptText = "No x-intercept";
+    let xInterceptText = window.t("math.noXIntercept");
     if (Math.abs(effA) >= 1e-6) {
       const target = -p.c / effA;
       if (target >= 0) {
         const xInt = (target * target - p.b) / p.signX;
-        xInterceptText = `x-intercept: (${xInt.toFixed(2)}, 0)`;
+        xInterceptText = window.t("math.xIntercept", { x: xInt.toFixed(2) });
       }
     } else if (Math.abs(p.c) < 1e-6) {
-      xInterceptText = `All x in ${domainText}`;
+      xInterceptText = window.t("math.allXInDomain", { domain: domainText });
     }
 
     const yInterceptText = p.b >= 0
-      ? `y-intercept: (0, ${(effA * Math.sqrt(p.b) + p.c).toFixed(2)})`
-      : "No real y-intercept (x = 0 outside domain)";
+      ? window.t("math.yIntercept", { y: (effA * Math.sqrt(p.b) + p.c).toFixed(2) })
+      : window.t("math.noRealYInterceptSqrt");
 
-    return `Endpoint: (${startX.toFixed(2)}, ${startY.toFixed(2)})<br>` +
-           `Domain: ${domainText}<br>` +
-           `Range: ${rangeText}<br>` +
+    return `${window.t("math.endpoint", { x: startX.toFixed(2), y: startY.toFixed(2) })}<br>` +
+           `${window.t("math.domain", { val: domainText })}<br>` +
+           `${window.t("math.range", { val: rangeText })}<br>` +
            `${xInterceptText}<br>${yInterceptText}`;
   },
   getDefaultTrackerX(p) {
@@ -250,7 +251,11 @@ window.registerTopic({
     }
 
     const dirSymbol = p.signX > 0 ? "≥" : "≤";
-    return `Point: (${tx.toFixed(2)}; ${ty.toFixed(2)}) | Domain: x ${dirSymbol} ${startX.toFixed(2)}`;
+    return window.t("math.pointWithDomain", {
+      x: tx.toFixed(2),
+      y: ty.toFixed(2),
+      domain: `x ${dirSymbol} ${startX.toFixed(2)}`
+    });
   },
   render(ctx, width, height, p, _simState, view) {
     this.renderBackground(ctx, width, height, view);

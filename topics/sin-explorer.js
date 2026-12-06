@@ -3,11 +3,12 @@
 
   window.registerTopic({
     id: "sin-explorer",
+    categoryKey: "trigonometry",
     category: "Mathematics • Trigonometry",
     title: "Sine (sin)",
     description: "Explore y = A·sin(ωx + φ) + c (or 2πfx + φ) with amplitude A, frequency mode ω / f, phase φ, and vertical shift c.",
     animated: false,
-    sliders: T.makeTrigSliders("A - amplitude"),
+    sliders: T.makeTrigSliders("A_amp"),
     onParamChange(p) {
       T.syncFreqMode(p);
     },
@@ -21,12 +22,12 @@
       const omega = T.getOmega(p);
       const amp = Math.abs(p.A);
       const periodText = Math.abs(omega) >= 1e-6
-        ? `Period: T = ${((2 * Math.PI) / Math.abs(omega)).toFixed(2)}`
-        : "Constant (ω = 0)";
-      return `Amplitude: |A| = ${amp.toFixed(2)}<br>` +
+        ? window.t("math.period", { T: ((2 * Math.PI) / Math.abs(omega)).toFixed(2) })
+        : window.t("math.constantOmegaZero");
+      return `${window.t("math.amplitude", { val: amp.toFixed(2) })}<br>` +
              `${T.formatFreqSummary(p)}<br>` +
              `${periodText}<br>` +
-             `Range: [${(p.c - amp).toFixed(2)}, ${(p.c + amp).toFixed(2)}]`;
+             `${window.t("math.range", { val: `[${(p.c - amp).toFixed(2)}, ${(p.c + amp).toFixed(2)}]` })}`;
     },
     getDefaultTrackerX(p) {
       return T.getDefaultWaveTrackerX(p);
@@ -114,7 +115,7 @@
         });
       }
 
-      return `Point: (${tx.toFixed(2)}; ${ty.toFixed(2)})`;
+      return window.t("math.pointReadout", { x: tx.toFixed(2), y: ty.toFixed(2) });
     },
     render(ctx, width, height, p, _simState, view) {
       this.renderBackground(ctx, width, height, view);

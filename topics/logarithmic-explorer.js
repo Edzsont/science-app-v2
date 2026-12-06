@@ -1,5 +1,6 @@
 window.registerTopic({
   id: "logarithmic-explorer",
+  categoryKey: "expLog",
   category: "Mathematics • Exp & Log",
   title: "Logarithmic Function",
   genericFormula: String.raw`f(x) = a \cdot \log_d(x + b) + c`,
@@ -33,23 +34,23 @@ window.registerTopic({
     const vx = -p.b;
     const d = Math.max(1e-4, p.d);
     if (Math.abs(d - 1) < 1e-6) {
-      return `Undefined for base d = 1<br>Domain requires d > 0, d ≠ 1`;
+      return `${window.t("math.undefinedBaseOne")}<br>${window.t("math.logBaseOneReq")}`;
     }
     const rangeText = Math.abs(p.a) >= 1e-6 ? "(-∞, +∞)" : `{${p.c.toFixed(2)}}`;
-    let xIntText = "No x-intercept";
+    let xIntText = window.t("math.noXIntercept");
     if (Math.abs(p.a) >= 1e-6) {
       const xInt = Math.pow(d, -p.c / p.a) - p.b;
-      xIntText = `x-intercept: (${xInt.toFixed(2)}, 0)`;
+      xIntText = window.t("math.xIntercept", { x: xInt.toFixed(2) });
     } else if (Math.abs(p.c) < 1e-6) {
-      xIntText = `x-intercept: All x > ${vx.toFixed(2)}`;
+      xIntText = window.t("math.xInterceptRangeAll", { vx: vx.toFixed(2) });
     }
     const yIntText = p.b > 1e-9
-      ? `y-intercept: (0, ${(p.a * (Math.log(p.b) / Math.log(d)) + p.c).toFixed(2)})`
-      : "No y-intercept (x = 0 outside domain)";
+      ? window.t("math.yIntercept", { y: (p.a * (Math.log(p.b) / Math.log(d)) + p.c).toFixed(2) })
+      : window.t("math.noRealYIntercept");
 
-    return `Vertical asymptote: x = ${vx.toFixed(2)}<br>` +
-           `Domain: (${vx.toFixed(2)}, +∞)<br>` +
-           `Range: ${rangeText}<br>` +
+    return `${window.t("math.verticalAsymptote", { x: vx.toFixed(2) })}<br>` +
+           `${window.t("math.domain", { val: `(${vx.toFixed(2)}, +∞)` })}<br>` +
+           `${window.t("math.range", { val: rangeText })}<br>` +
            `${xIntText}<br>${yIntText}`;
   },
   getDefaultTrackerX(p) {
@@ -163,7 +164,11 @@ window.registerTopic({
       });
     }
 
-    return `Point: (${tx.toFixed(2)}; ${ty.toFixed(2)}) | Domain: x > ${(-p.b).toFixed(2)}`;
+    return window.t("math.pointWithDomain", {
+      x: tx.toFixed(2),
+      y: ty.toFixed(2),
+      domain: `x > ${(-p.b).toFixed(2)}`
+    });
   },
   render(ctx, width, height, p, _simState, view) {
     this.renderBackground(ctx, width, height, view);

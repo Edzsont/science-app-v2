@@ -1,5 +1,6 @@
 window.registerTopic({
   id: "polynomial-explorer",
+  categoryKey: "algebra",
   category: "Mathematics • Algebra",
   title: "n-th Polynomial",
   genericFormula: String.raw`f(x) = a(x + b)^n + c`,
@@ -44,33 +45,45 @@ window.registerTopic({
     const vx = -p.b;
     const vy = p.c;
     const yInt = p.a * Math.pow(p.b, n) + p.c;
-    const parity = n % 2 === 0 ? "Even power (symmetric)" : "Odd power";
-    const keyLabel = n === 1 ? "Anchor" : n % 2 === 0 ? "Vertex" : "Inflection point";
+    const parity = n % 2 === 0 ? window.t("math.evenPower") : window.t("math.oddPower");
+    const keyLine = n === 1
+      ? window.t("math.anchor", { x: vx.toFixed(2), y: vy.toFixed(2) })
+      : n % 2 === 0
+      ? window.t("math.vertex", { vx: vx.toFixed(2), vy: vy.toFixed(2) })
+      : window.t("math.inflectionPoint", { x: vx.toFixed(2), y: vy.toFixed(2) });
 
     if (Math.abs(p.a) < 1e-6) {
-      const rootText = Math.abs(p.c) < 1e-6 ? "x-intercepts: All real x" : "No real roots";
-      return `Constant line (a = 0)<br>y = ${p.c.toFixed(2)}<br>${rootText}<br>y-intercept: (0, ${p.c.toFixed(2)})`;
+      const rootText = Math.abs(p.c) < 1e-6
+        ? window.t("math.xInterceptsAll")
+        : window.t("math.noRealRoots");
+      return `${window.t("math.constantLineA0")}<br>` +
+             `y = ${p.c.toFixed(2)}<br>` +
+             `${rootText}<br>` +
+             `${window.t("math.yIntercept", { y: p.c.toFixed(2) })}`;
     }
 
     const rhs = -p.c / p.a;
-    let rootsText = "No real roots";
+    let rootsText = window.t("math.noRealRoots");
     if (n % 2 === 0) {
       if (rhs > 1e-9) {
         const delta = Math.pow(rhs, 1 / n);
-        rootsText = `Roots: x₁ = ${(vx - delta).toFixed(2)}, x₂ = ${(vx + delta).toFixed(2)}`;
+        rootsText = window.t("math.rootsTwo", {
+          r1: (vx - delta).toFixed(2),
+          r2: (vx + delta).toFixed(2)
+        });
       } else if (Math.abs(rhs) <= 1e-9) {
-        rootsText = `Root (multiplicity ${n}): x = ${vx.toFixed(2)}`;
+        rootsText = window.t("math.multiplicityRoot", { n, x: vx.toFixed(2) });
       }
     } else {
       const sign = rhs < 0 ? -1 : 1;
       const root = vx + sign * Math.pow(Math.abs(rhs), 1 / n);
-      rootsText = `Real root: x = ${root.toFixed(2)}`;
+      rootsText = window.t("math.realRoot", { x: root.toFixed(2) });
     }
 
-    return `Degree n = ${n} (${parity})<br>` +
-           `${keyLabel}: (${vx.toFixed(2)}, ${vy.toFixed(2)})<br>` +
+    return `${window.t("math.degreeSummary", { n, parity })}<br>` +
+           `${keyLine}<br>` +
            `${rootsText}<br>` +
-           `y-intercept: (0, ${yInt.toFixed(2)})`;
+           `${window.t("math.yIntercept", { y: yInt.toFixed(2) })}`;
   },
   getDefaultTrackerX(p) {
     return -p.b;
@@ -156,7 +169,7 @@ window.registerTopic({
       });
     }
 
-    return `Point: (${tx.toFixed(2)}; ${ty.toFixed(2)})`;
+    return window.t("math.pointReadout", { x: tx.toFixed(2), y: ty.toFixed(2) });
   },
   render(ctx, width, height, p, _simState, view) {
     this.renderBackground(ctx, width, height, view);

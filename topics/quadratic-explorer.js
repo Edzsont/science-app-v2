@@ -1,5 +1,6 @@
 window.registerTopic({
   id: "quadratic-explorer",
+  categoryKey: "algebra",
   category: "Mathematics • Algebra",
   title: "Quadratic Function Explorer",
   genericFormula: String.raw`f(x) = a(x + b)^2 + c`,
@@ -33,29 +34,29 @@ window.registerTopic({
 
     if (Math.abs(p.a) < 1e-6) {
       const rootText = Math.abs(p.c) < 1e-6
-        ? "x-intercepts: All real x"
-        : "No real roots";
-      return `Constant line (a = 0)<br>` +
+        ? window.t("math.xInterceptsAll")
+        : window.t("math.noRealRoots");
+      return `${window.t("math.constantLineA0")}<br>` +
              `y = ${p.c.toFixed(2)}<br>` +
              `${rootText}<br>` +
-             `y-intercept: (0, ${p.c.toFixed(2)})`;
+             `${window.t("math.yIntercept", { y: p.c.toFixed(2) })}`;
     }
 
     const rhs = -p.c / p.a;
-    let rootsText = "No real roots";
+    let rootsText = window.t("math.noRealRoots");
     if (rhs > 1e-9) {
       const delta = Math.sqrt(rhs);
       const r1 = vx - delta;
       const r2 = vx + delta;
-      rootsText = `Roots: x₁ = ${r1.toFixed(2)}, x₂ = ${r2.toFixed(2)}`;
+      rootsText = window.t("math.rootsTwo", { r1: r1.toFixed(2), r2: r2.toFixed(2) });
     } else if (Math.abs(rhs) <= 1e-9) {
-      rootsText = `Double root: x = ${vx.toFixed(2)}`;
+      rootsText = window.t("math.doubleRoot", { x: vx.toFixed(2) });
     }
 
-    return `Vertex: (${vx.toFixed(2)}, ${vy.toFixed(2)})<br>` +
-           `Axis of symmetry: x = ${vx.toFixed(2)}<br>` +
+    return `${window.t("math.vertex", { vx: vx.toFixed(2), vy: vy.toFixed(2) })}<br>` +
+           `${window.t("math.axisOfSymmetry", { vx: vx.toFixed(2) })}<br>` +
            `${rootsText}<br>` +
-           `y-intercept: (0, ${yInt.toFixed(2)})`;
+           `${window.t("math.yIntercept", { y: yInt.toFixed(2) })}`;
   },
   getDefaultTrackerX(p) {
     return -p.b;
@@ -162,7 +163,7 @@ window.registerTopic({
       });
     }
 
-    return `Point: (${tx.toFixed(2)}; ${ty.toFixed(2)})`;
+    return window.t("math.pointReadout", { x: tx.toFixed(2), y: ty.toFixed(2) });
   },
   render(ctx, width, height, p, _simState, view) {
     this.renderBackground(ctx, width, height, view);

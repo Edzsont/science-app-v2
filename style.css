@@ -99,6 +99,29 @@ body {
   gap: 10px;
 }
 
+.lang-select {
+  height: 30px;
+  padding: 0 10px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.lang-select:hover {
+  border-color: var(--primary);
+}
+
+.lang-select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .theme-switch {
   display: inline-flex;
   align-items: center;
@@ -1031,6 +1054,12 @@ input[type="range"] {
 
   .theme-switch-option {
     padding: 4px 8px;
+    font-size: 0.74rem;
+  }
+
+  .lang-select {
+    height: 28px;
+    padding: 0 7px;
     font-size: 0.74rem;
   }
 }

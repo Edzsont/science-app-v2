@@ -1,0 +1,251 @@
+window.LabI18n.registerLocale("en", {
+  meta: {
+    code: "en",
+    name: "English",
+    nativeName: "English"
+  },
+  app: {
+    pageTitle: "Math & Physics Interactive Lab",
+    brandTitle: "Math & Physics Lab",
+    loading: "Loading...",
+    mathBadge: "Math"
+  },
+  ui: {
+    toggleTopicsAria: "Toggle Topics",
+    themeSwitchAria: "Toggle light or dark mode",
+    themeLight: "Light",
+    themeDark: "Dark",
+    langSelectAria: "Select language",
+    openCalc: "Scientific Calculator",
+    topicsHeader: "Topics & Lessons",
+    pause: "Pause",
+    play: "Play",
+    reset: "Reset",
+    zoomInTitle: "Zoom in",
+    zoomInAria: "Zoom in",
+    zoomResetTitle: "Reset zoom and pan",
+    zoomResetAria: "Reset zoom and pan",
+    zoomOutTitle: "Zoom out",
+    zoomOutAria: "Zoom out",
+    formulaHeading: "Formula",
+    parametersHeading: "Parameters",
+    liveDetailsHeading: "Live Formula & Details",
+    resetParams: "Reset",
+    resetParamsTitle: "Reset parameters to defaults",
+    resetParamsAria: "Reset parameters to defaults",
+    addTabTitle: "Add new parameter tab and graph",
+    addTabAria: "Add new parameter tab and graph",
+    paramTabsAria: "Parameter sets",
+    graphTabLabel: "Graph {n}",
+    removeTabTitle: "Remove {label}",
+    paramValueAria: "{label} value",
+    plotColor: "Plot color",
+    customColorAria: "Custom plot color",
+    selectColorAria: "Select color {hex}",
+    pointXAria: "Point x coordinate",
+    pointYAria: "Point y coordinate",
+    calcTitle: "Scientific Calculator",
+    calcPlaceholder: "e.g. nthRoot(27, 3) + log(32, 2)",
+    calcEquals: "Calculate (=)",
+    calcHintHtml: "Tip: Use <code>nthRoot(x, n)</code> for n-th root and <code>log(x, base)</code> for any base logarithm.",
+    calcError: "Error: Invalid expression"
+  },
+  categories: {
+    algebra: "Mathematics • Algebra",
+    expLog: "Mathematics • Exp & Log",
+    trigonometry: "Mathematics • Trigonometry",
+    kinematics: "Physics • Kinematics",
+    electromagnetism: "Physics • Electromagnetism"
+  },
+  math: {
+    pointReadout: "Point: ({x}; {y})",
+    pointWithDomain: "Point: ({x}; {y}) | Domain: {domain}",
+    pointExcludingX: "Point: ({x}; {y}) | x ≠ {vx}",
+    slope: "Slope: m = {m}",
+    yIntercept: "y-intercept: (0, {y})",
+    xIntercept: "x-intercept: ({x}, 0)",
+    xInterceptAll: "x-intercept: All real x",
+    xInterceptsAll: "x-intercepts: All real x",
+    xInterceptRangeAll: "x-intercept: All x > {vx}",
+    allXInDomain: "All x in {domain}",
+    noXIntercept: "No x-intercept",
+    noXIntercepts: "No x-intercepts",
+    noRealYIntercept: "No y-intercept (x = 0 outside domain)",
+    noRealYInterceptSqrt: "No real y-intercept (x = 0 outside domain)",
+    strictlyIncreasing: "Strictly increasing",
+    strictlyDecreasing: "Strictly decreasing",
+    constantHorizontal: "Constant (horizontal)",
+    constantLineA0: "Constant line (a = 0)",
+    vertex: "Vertex: ({vx}, {vy})",
+    axisOfSymmetry: "Axis of symmetry: x = {vx}",
+    rootsTwo: "Roots: x₁ = {r1}, x₂ = {r2}",
+    doubleRoot: "Double root: x = {x}",
+    realRoot: "Real root: x = {x}",
+    multiplicityRoot: "Root (multiplicity {n}): x = {x}",
+    noRealRoots: "No real roots",
+    endpoint: "Endpoint: ({x}, {y})",
+    domain: "Domain: {val}",
+    range: "Range: {val}",
+    degreeSummary: "Degree n = {n} ({parity})",
+    evenPower: "Even power (symmetric)",
+    oddPower: "Odd power",
+    anchor: "Anchor: ({x}, {y})",
+    inflectionPoint: "Inflection point: ({x}, {y})",
+    degenerateLine: "Degenerate line (a = 0, x ≠ {vx})",
+    verticalAsymptote: "Vertical asymptote: x = {x}",
+    horizontalAsymptote: "Horizontal asymptote: y = {y}",
+    noXIntHorizAsym: "No x-intercept (horizontal asymptote y = 0)",
+    noYIntVertAsym: "No y-intercept (vertical asymptote x = 0)",
+    expGrowth: "Exponential growth",
+    expDecay: "Exponential decay",
+    expConstant: "Constant",
+    undefinedBaseOne: "Undefined for base d = 1",
+    logBaseOneReq: "Domain requires d > 0, d ≠ 1",
+    amplitude: "Amplitude: |A| = {val}",
+    scaleA: "Scale: A = {val}",
+    freqSummary: "ω = {omega} rad, f = {f} Hz",
+    phaseRad: "Phase: φ = {phi} rad",
+    period: "Period: T = {T}",
+    constantOmegaZero: "Constant (ω = 0)",
+    tanAsymptotes: "Asymptotes: x = {x0} + k·{step}",
+    tanUndefinedEverywhere: "Undefined everywhere",
+    noAsymptotes: "No asymptotes",
+    domainEmptyPhi: "Empty (|φ| > 1 with ω = 0)",
+    empty: "Empty",
+    undefinedPhiGt1: "Undefined (|φ| > 1)",
+    constantLineY: "Constant line: y = {y}",
+    horizAsymptotesTwo: "Horizontal asymptotes: y = {low}, y = {high}"
+  },
+  physics: {
+    maxHeight: "Max Height: {val} m",
+    totalRange: "Total Range: {val} m",
+    flightTime: "Flight Time: {val} s",
+    projectileOverlay: "t = {t}s | x = {x}m, y = {y}m",
+    chargeVal: "Charge q = {q} C",
+    particleSpeed: "Particle Speed |v| = {v} m/s",
+    lorentzOverlay: "Pos: ({x}, {y}) | B = {B} T, E = {E} N/C"
+  },
+  topics: {
+    "linear-explorer": {
+      title: "Linear Function",
+      description: "Adjust slope m and y-intercept b to explore f(x) = mx + b, rate of change, intercepts, and monotonicity.",
+      sliders: {
+        m: "m - slope",
+        b: "b - y-intercept"
+      }
+    },
+    "quadratic-explorer": {
+      title: "Quadratic Function Explorer",
+      description: "Adjust parameters a, b, and c to explore f(x) = a(x + b)² + c, vertex shifts, vertical stretch, and reflections.",
+      sliders: {
+        a: "a - vertical stretch",
+        b: "b - horizontal shift",
+        c: "c - vertical shift"
+      }
+    },
+    "sqrt-explorer": {
+      title: "Square Root Function Explorer",
+      description: "Adjust parameters a, b, and c and toggle ±a or ±x to explore f(x) = ±a√(±x + b) + c, reflections, shifts, endpoint, and domain/range.",
+      sliders: {
+        signA: "sign of a - vertical reflection",
+        a: "a - vertical stretch",
+        signX: "sign of x - horizontal reflection",
+        b: "b - horizontal shift",
+        c: "c - vertical shift"
+      }
+    },
+    "polynomial-explorer": {
+      title: "n-th Polynomial",
+      description: "Adjust degree n, stretch a, and shifts b and c to explore f(x) = a(x + b)ⁿ + c across odd and even powers.",
+      sliders: {
+        n: "n - degree",
+        a: "a - vertical stretch",
+        b: "b - horizontal shift",
+        c: "c - vertical shift"
+      }
+    },
+    "reciprocal-explorer": {
+      title: "Reciprocal (1/x)",
+      description: "Adjust numerator scale a and shifts b and c to explore hyperbola branches, asymptotes, and excluded domain/range values.",
+      sliders: {
+        a: "a - vertical stretch",
+        b: "b - horizontal shift",
+        c: "c - vertical shift"
+      }
+    },
+    "exponential-explorer": {
+      title: "Exponential Function",
+      description: "Adjust base d, stretch a, and shifts b and c to explore exponential growth, decay, and horizontal asymptotes.",
+      sliders: {
+        d: "d - base",
+        a: "a - vertical stretch",
+        b: "b - horizontal shift",
+        c: "c - vertical shift"
+      }
+    },
+    "logarithmic-explorer": {
+      title: "Logarithmic Function",
+      description: "Adjust base d, vertical stretch a, and shifts b and c to explore logarithmic curves, vertical asymptotes, and domain constraints.",
+      sliders: {
+        d: "d - base",
+        a: "a - vertical stretch",
+        b: "b - horizontal shift",
+        c: "c - vertical shift"
+      }
+    },
+    trig: {
+      sliders: {
+        A_amp: "A - amplitude",
+        A_stretch: "A - vertical stretch",
+        freqMode: "frequency mode",
+        freqOmega: "ω - angular frequency",
+        freqF: "f - frequency",
+        phi: "φ - phase",
+        c: "c - vertical shift"
+      }
+    },
+    "sin-explorer": {
+      title: "Sine (sin)",
+      description: "Explore y = A·sin(ωx + φ) + c (or 2πfx + φ) with amplitude A, frequency mode ω / f, phase φ, and vertical shift c."
+    },
+    "cos-explorer": {
+      title: "Cosine (cos)",
+      description: "Explore y = A·cos(ωx + φ) + c (or 2πfx + φ) with amplitude A, frequency mode ω / f, phase φ, and vertical shift c."
+    },
+    "tan-explorer": {
+      title: "Tangent (tan)",
+      description: "Explore y = A·tan(ωx + φ) + c (or 2πfx + φ) with vertical asymptotes, period π/|ω|, and principal-branch solving."
+    },
+    "arcsin-explorer": {
+      title: "Arcsine (arcsin)",
+      description: "Explore y = A·arcsin(ωx + φ) + c (or 2πfx + φ) with bounded domain, range, and inverse point solving."
+    },
+    "arccos-explorer": {
+      title: "Arccosine (arccos)",
+      description: "Explore y = A·arccos(ωx + φ) + c (or 2πfx + φ) with bounded domain, range, and inverse point solving."
+    },
+    "arctan-explorer": {
+      title: "Arctangent (arctan)",
+      description: "Explore y = A·arctan(ωx + φ) + c (or 2πfx + φ) with bounded range and horizontal asymptotes."
+    },
+    "projectile-motion": {
+      title: "Projectile Motion in Gravity",
+      description: "Launch a projectile under uniform downward gravity and observe its parabolic trajectory, range, and peak height.",
+      sliders: {
+        v0: "Initial Speed (v₀)",
+        angle: "Launch Angle (θ)",
+        g: "Gravity (g)"
+      }
+    },
+    "lorentz-force": {
+      title: "Charged Particle in Electric & Magnetic Fields",
+      description: "Observe how a moving charged particle curves in a magnetic field (B) and accelerates in a vertical electric field (E).",
+      sliders: {
+        q: "Charge (q)",
+        B: "Magnetic Field (B_z)",
+        E: "Electric Field (E_y)",
+        v0: "Initial Speed (v_x)"
+      }
+    }
+  }
+});

@@ -19,11 +19,12 @@
 
   window.registerTopic({
     id: "tan-explorer",
+    categoryKey: "trigonometry",
     category: "Mathematics • Trigonometry",
     title: "Tangent (tan)",
     description: "Explore y = A·tan(ωx + φ) + c (or 2πfx + φ) with vertical asymptotes, period π/|ω|, and principal-branch solving.",
     animated: false,
-    sliders: T.makeTrigSliders("A - vertical stretch"),
+    sliders: T.makeTrigSliders("A_stretch"),
     onParamChange(p) {
       T.syncFreqMode(p);
     },
@@ -36,16 +37,20 @@
     getLiveValuesHTML(p) {
       const omega = T.getOmega(p);
       const periodText = Math.abs(omega) >= 1e-6
-        ? `Period: T = ${(Math.PI / Math.abs(omega)).toFixed(2)}`
-        : "Constant (ω = 0)";
+        ? window.t("math.period", { T: (Math.PI / Math.abs(omega)).toFixed(2) })
+        : window.t("math.constantOmegaZero");
       const asymText = Math.abs(omega) >= 1e-6
-        ? `Asymptotes: x = ${((Math.PI / 2 - p.phi) / omega).toFixed(2)} + k·${(Math.PI / Math.abs(omega)).toFixed(2)}`
-        : (Math.abs(Math.cos(p.phi)) < 1e-4 ? "Undefined everywhere" : "No asymptotes");
-      return `Scale: A = ${p.A.toFixed(2)}<br>` +
+        ? window.t("math.tanAsymptotes", {
+            x0: ((Math.PI / 2 - p.phi) / omega).toFixed(2),
+            step: (Math.PI / Math.abs(omega)).toFixed(2)
+          })
+        : (Math.abs(Math.cos(p.phi)) < 1e-4 ? window.t("math.tanUndefinedEverywhere") : window.t("math.noAsymptotes"));
+      const rangeVal = Math.abs(p.A) >= 1e-6 ? "(-∞, +∞)" : `{${p.c.toFixed(2)}}`;
+      return `${window.t("math.scaleA", { val: p.A.toFixed(2) })}<br>` +
              `${T.formatFreqSummary(p)}<br>` +
              `${periodText}<br>` +
              `${asymText}<br>` +
-             `Range: ${Math.abs(p.A) >= 1e-6 ? "(-∞, +∞)" : `{${p.c.toFixed(2)}}`}`;
+             `${window.t("math.range", { val: rangeVal })}`;
     },
     getDefaultTrackerX(p) {
       const omega = T.getOmega(p);
@@ -172,7 +177,7 @@
         });
       }
 
-      return `Point: (${tx.toFixed(2)}; ${ty.toFixed(2)})`;
+      return window.t("math.pointReadout", { x: tx.toFixed(2), y: ty.toFixed(2) });
     },
     render(ctx, width, height, p, _simState, view) {
       this.renderBackground(ctx, width, height, view);

@@ -24,6 +24,62 @@
   const pointLabelEditor = document.getElementById("pointLabelEditor");
   const pointEditorX = document.getElementById("pointEditorX");
   const pointEditorY = document.getElementById("pointEditorY");
+  const langSelect = document.getElementById("langSelect");
+
+  function t(key, vars) {
+    return typeof window.t === "function" ? window.t(key, vars) : key;
+  }
+
+  function translateOrFallback(key, fallback) {
+    if (!key) return fallback || "";
+    const val = t(key);
+    return val !== key ? val : (fallback || "");
+  }
+
+  function getTopicCategoryKey(topic) {
+    return (topic && (topic.categoryKey || topic.category)) || "";
+  }
+
+  function getTopicCategoryLabel(topic) {
+    if (!topic) return "";
+    if (topic.categoryKey) {
+      return translateOrFallback(`categories.${topic.categoryKey}`, topic.category);
+    }
+    return topic.category || "";
+  }
+
+  function getTopicTitle(topic) {
+    if (!topic) return "";
+    return topic.id
+      ? translateOrFallback(`topics.${topic.id}.title`, topic.title)
+      : (topic.title || "");
+  }
+
+  function getTopicDescription(topic) {
+    if (!topic) return "";
+    return topic.id
+      ? translateOrFallback(`topics.${topic.id}.description`, topic.description)
+      : (topic.description || "");
+  }
+
+  function getSliderLabel(topic, slider, currentParams) {
+    if (!slider) return "";
+    if (typeof slider.getLabel === "function") {
+      return slider.getLabel(currentParams);
+    }
+    if (slider.labelKey) {
+      return translateOrFallback(slider.labelKey, slider.label);
+    }
+    if (topic && topic.id && slider.id) {
+      return translateOrFallback(`topics.${topic.id}.sliders.${slider.id}`, slider.label);
+    }
+    return slider.label || "";
+  }
+
+  function getTabLabel(tab) {
+    const n = tab && tab.id !== undefined ? tab.id : 1;
+    return t("ui.graphTabLabel", { n });
+  }
 
   const STORAGE_KEY = "mathPhysicsLab.activeTopicId";
   const SIDEBAR_GROUPS_KEY = "mathPhysicsLab.sidebarGroups";
@@ -124,16 +180,16 @@
     toggleBtn.setAttribute("aria-expanded", String(!collapsed));
   }
 
-  function ensureTopicGroupExpanded(category) {
-    if (!category || !topicNav) return;
+  function ensureTopicGroupExpanded(categoryKey) {
+    if (!categoryKey || !topicNav) return;
     const groups = topicNav.querySelectorAll(".nav-group");
     groups.forEach(groupEl => {
-      if (groupEl.dataset.category === category) {
+      if (groupEl.dataset.categoryKey === categoryKey) {
         const toggleBtn = groupEl.querySelector(".nav-group-toggle");
         if (toggleBtn && groupEl.classList.contains("collapsed")) {
           setGroupCollapsed(groupEl, toggleBtn, false);
           const state = loadSidebarGroupState();
-          state[category] = true;
+          state[categoryKey] = true;
           saveSidebarGroupState(state);
         }
       }
@@ -143,19 +199,33 @@
   // Build Sidebar Navigation grouped into collapsible family submodules
   function buildSidebar() {
     const groups = {};
-    window.LAB_TOPICS.forEach((t, idx) => {
-      if (!groups[t.category]) groups[t.category] = [];
-      groups[t.category].push({ topic: t, idx });
+    const groupOrder = [];
+    window.LAB_TOPICS.forEach((topic, idx) => {
+      const catKey = getTopicCategoryKey(topic);
+      if (!groups[catKey]) {
+        groups[catKey] = {
+          key: catKey,
+          label: getTopicCategoryLabel(topic),
+          legacyCategory: topic.category,
+          items: []
+        };
+        groupOrder.push(catKey);
+      }
+      groups[catKey].items.push({ topic, idx });
     });
 
     const savedState = loadSidebarGroupState();
     topicNav.innerHTML = "";
-    Object.keys(groups).forEach(cat => {
-      const isExpanded = savedState[cat] !== false;
+    groupOrder.forEach(catKey => {
+      const group = groups[catKey];
+      const savedVal = savedState[catKey] !== undefined
+        ? savedState[catKey]
+        : savedState[group.legacyCategory];
+      const isExpanded = savedVal !== false;
 
       const groupEl = document.createElement("div");
       groupEl.className = "nav-group" + (isExpanded ? "" : " collapsed");
-      groupEl.dataset.category = cat;
+      groupEl.dataset.categoryKey = catKey;
 
       const toggleBtn = document.createElement("button");
       toggleBtn.type = "button";
@@ -164,7 +234,7 @@
 
       const labelSpan = document.createElement("span");
       labelSpan.className = "nav-group-label";
-      labelSpan.textContent = cat;
+      labelSpan.textContent = group.label;
 
       const chevronSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       chevronSvg.setAttribute("viewBox", "0 0 16 16");
@@ -189,16 +259,17 @@
         const nextCollapsed = !groupEl.classList.contains("collapsed");
         setGroupCollapsed(groupEl, toggleBtn, nextCollapsed);
         const state = loadSidebarGroupState();
-        state[cat] = !nextCollapsed;
+        state[catKey] = !nextCollapsed;
         saveSidebarGroupState(state);
       });
 
-      groups[cat].forEach(({ topic, idx }) => {
+      group.items.forEach(({ topic, idx }) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "topic-btn";
-        btn.textContent = topic.title;
-        btn.title = topic.title;
+        const titleText = getTopicTitle(topic);
+        btn.textContent = titleText;
+        btn.title = titleText;
         btn.dataset.index = idx;
         btn.dataset.topicId = topic.id || String(idx);
 
@@ -633,8 +704,9 @@
       dot.className = "param-tab-dot";
       dot.style.backgroundColor = tab.params.plotColor || DEFAULT_PLOT_COLOR;
 
+      const tabLabel = getTabLabel(tab);
       const label = document.createElement("span");
-      label.textContent = tab.label;
+      label.textContent = tabLabel;
 
       selectBtn.appendChild(dot);
       selectBtn.appendChild(label);
@@ -651,8 +723,9 @@
         closeBtn.type = "button";
         closeBtn.className = "param-tab-close";
         closeBtn.innerHTML = "&times;";
-        closeBtn.title = `Remove ${tab.label}`;
-        closeBtn.setAttribute("aria-label", `Remove ${tab.label}`);
+        const removeText = t("ui.removeTabTitle", { label: tabLabel });
+        closeBtn.title = removeText;
+        closeBtn.setAttribute("aria-label", removeText);
         closeBtn.addEventListener("click", (e) => {
           e.stopPropagation();
           removeParamTab(idx);
@@ -753,7 +826,7 @@
         row.className = "slider-label-row toggle-row";
 
         const labelSpan = document.createElement("span");
-        labelSpan.textContent = s.label;
+        labelSpan.textContent = getSliderLabel(activeTopic, s, params);
 
         const toggleGroup = document.createElement("div");
         toggleGroup.className = "toggle-switch-group";
@@ -819,7 +892,7 @@
       const row = document.createElement("div");
       row.className = "slider-label-row";
 
-      const getLabel = () => (typeof s.getLabel === "function" ? s.getLabel(params) : s.label);
+      const getLabel = () => getSliderLabel(activeTopic, s, params);
       const labelSpan = document.createElement("span");
       labelSpan.textContent = getLabel();
 
@@ -832,7 +905,7 @@
       textInput.className = "param-num-input";
       textInput.id = `num-${s.id}`;
       textInput.value = initialVal;
-      textInput.setAttribute("aria-label", `${getLabel()} value`);
+      textInput.setAttribute("aria-label", t("ui.paramValueAria", { label: getLabel() }));
 
       inputGroup.appendChild(textInput);
 
@@ -856,7 +929,7 @@
       syncParamUI[s.id] = () => {
         const nextLabel = getLabel();
         labelSpan.textContent = nextLabel;
-        textInput.setAttribute("aria-label", `${nextLabel} value`);
+        textInput.setAttribute("aria-label", t("ui.paramValueAria", { label: nextLabel }));
         const val = params[s.id];
         if (val < parseFloat(rangeInput.min)) rangeInput.min = val;
         if (val > parseFloat(rangeInput.max)) rangeInput.max = val;
@@ -942,7 +1015,7 @@
     colorRow.className = "color-control-row";
 
     const colorLabel = document.createElement("span");
-    colorLabel.textContent = "Plot color";
+    colorLabel.textContent = t("ui.plotColor");
 
     const colorGroup = document.createElement("div");
     colorGroup.className = "color-picker-group";
@@ -951,7 +1024,7 @@
     colorInput.type = "color";
     colorInput.className = "param-color-input";
     colorInput.value = params.plotColor;
-    colorInput.setAttribute("aria-label", "Custom plot color");
+    colorInput.setAttribute("aria-label", t("ui.customColorAria"));
 
     const swatchEls = PRESET_COLORS.map(hex => {
       const swatch = document.createElement("button");
@@ -959,7 +1032,7 @@
       swatch.className = "color-swatch-btn";
       swatch.style.backgroundColor = hex;
       swatch.title = hex;
-      swatch.setAttribute("aria-label", `Select color ${hex}`);
+      swatch.setAttribute("aria-label", t("ui.selectColorAria", { hex }));
       swatch.addEventListener("click", () => {
         setPlotColor(hex);
       });
@@ -1003,15 +1076,15 @@
     if (!activeTopic) return;
 
     persistActiveTopic(activeTopic, index);
-    ensureTopicGroupExpanded(activeTopic.category);
+    ensureTopicGroupExpanded(getTopicCategoryKey(activeTopic));
 
     document.querySelectorAll(".topic-btn").forEach(b => {
       b.classList.toggle("active", Number(b.dataset.index) === index);
     });
 
-    topicCategoryBadge.textContent = activeTopic.category;
-    topicTitle.textContent = activeTopic.title;
-    topicDescription.textContent = activeTopic.description;
+    topicCategoryBadge.textContent = getTopicCategoryLabel(activeTopic);
+    topicTitle.textContent = getTopicTitle(activeTopic);
+    topicDescription.textContent = getTopicDescription(activeTopic);
 
     renderGenericFormula();
 
@@ -1038,7 +1111,7 @@
     simTransportControls.style.display = activeTopic.animated ? "flex" : "none";
     simTransportControls.style.gap = "8px";
     isPlaying = true;
-    playPauseBtn.textContent = "Pause";
+    playPauseBtn.textContent = t("ui.pause");
 
     simState = activeTopic.init ? activeTopic.init(params) : {};
     updateFormulaAndReadout();
@@ -1059,12 +1132,14 @@
     const entries = supportsMultiTabs(activeTopic)
       ? paramTabs
       : [{ id: 1, label: "Formula", params }];
+    const activeLang = window.LabI18n ? window.LabI18n.getLanguage() : "en";
 
     const renderKey = [
+      activeLang,
       activeTopic.id,
       activeTabIndex,
       Boolean(window.katex),
-      ...entries.map(t => `${t.id}:${t.params.plotColor || ""}:${activeTopic.getFormulaLatex(t.params)}`)
+      ...entries.map(tab => `${tab.id}:${tab.params.plotColor || ""}:${activeTopic.getFormulaLatex(tab.params)}`)
     ].join("|");
 
     if (renderKey === lastCanvasFormulaKey) return;
@@ -1084,7 +1159,7 @@
       if (multi) {
         const tag = document.createElement("span");
         tag.className = "canvas-formula-tag";
-        tag.textContent = tab.label;
+        tag.textContent = getTabLabel(tab);
         badge.appendChild(tag);
 
         badge.addEventListener("click", () => {
@@ -1115,7 +1190,7 @@
 
   playPauseBtn.addEventListener("click", () => {
     isPlaying = !isPlaying;
-    playPauseBtn.textContent = isPlaying ? "Pause" : "Play";
+    playPauseBtn.textContent = isPlaying ? t("ui.pause") : t("ui.play");
   });
 
   resetSimBtn.addEventListener("click", () => {
@@ -1612,7 +1687,7 @@
           }
         );
         overlayReadout.textContent = multi && activeTab && readoutText
-          ? `${activeTab.label} • ${readoutText}`
+          ? `${getTabLabel(activeTab)} • ${readoutText}`
           : (readoutText || "");
 
         if (pointEditor.isOpen) {
@@ -1648,13 +1723,15 @@
     try {
       const res = window.math.evaluate(expr);
       const formatted = typeof res === "number" ? Number(res.toPrecision(10)).toString() : res.toString();
+      calcResult.dataset.isError = "false";
       calcResult.textContent = `= ${formatted}`;
       const entry = document.createElement("div");
       entry.textContent = `${expr} = ${formatted}`;
       calcHistory.appendChild(entry);
       calcHistory.scrollTop = calcHistory.scrollHeight;
     } catch (err) {
-      calcResult.textContent = "Error: Invalid expression";
+      calcResult.dataset.isError = "true";
+      calcResult.textContent = t("ui.calcError");
     }
   }
 
@@ -1668,6 +1745,7 @@
       const insert = btn.dataset.insert;
       if (action === "clear") {
         calcInput.value = "";
+        calcResult.dataset.isError = "false";
         calcResult.textContent = "= 0";
       } else if (action === "eval") {
         evaluateCalc();
@@ -1754,7 +1832,59 @@
     }
   });
 
+  function switchLanguage(langCode) {
+    if (!window.LabI18n) return;
+    const applied = window.LabI18n.setLanguage(langCode, { persist: true });
+    if (langSelect) {
+      langSelect.value = applied;
+    }
+
+    buildSidebar();
+    const activeIdx = window.LAB_TOPICS.indexOf(activeTopic);
+    if (activeIdx !== -1) {
+      document.querySelectorAll(".topic-btn").forEach(b => {
+        b.classList.toggle("active", Number(b.dataset.index) === activeIdx);
+      });
+    }
+
+    if (activeTopic) {
+      topicCategoryBadge.textContent = getTopicCategoryLabel(activeTopic);
+      topicTitle.textContent = getTopicTitle(activeTopic);
+      topicDescription.textContent = getTopicDescription(activeTopic);
+      playPauseBtn.textContent = isPlaying ? t("ui.pause") : t("ui.play");
+      renderParamTabs();
+      renderParamControls();
+      lastCanvasFormulaKey = "";
+      updateFormulaAndReadout();
+    }
+
+    if (calcResult && calcResult.dataset.isError === "true") {
+      calcResult.textContent = t("ui.calcError");
+    }
+  }
+
+  function initLocalization() {
+    if (!window.LabI18n) return;
+    const initialLang = window.LabI18n.detectInitialLanguage();
+    window.LabI18n.setLanguage(initialLang, { persist: false });
+
+    if (langSelect) {
+      langSelect.innerHTML = "";
+      window.LabI18n.getAvailableLocales().forEach(loc => {
+        const opt = document.createElement("option");
+        opt.value = loc.code;
+        opt.textContent = loc.nativeName;
+        langSelect.appendChild(opt);
+      });
+      langSelect.value = initialLang;
+      langSelect.addEventListener("change", () => {
+        switchLanguage(langSelect.value);
+      });
+    }
+  }
+
   // Boot app
+  initLocalization();
   applyTheme(getSavedTheme());
   buildSidebar();
   if (window.LAB_TOPICS.length > 0) {
