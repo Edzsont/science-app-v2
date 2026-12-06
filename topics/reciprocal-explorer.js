@@ -1,0 +1,171 @@
+window.registerTopic({
+  id: "reciprocal-explorer",
+  category: "Mathematics • Algebra",
+  title: "Reciprocal (1/x)",
+  genericFormula: String.raw`f(x) = \frac{a}{x + b} + c`,
+  description: "Adjust numerator scale a and shifts b and c to explore hyperbola branches, asymptotes, and excluded domain/range values.",
+  animated: false,
+  sliders: [
+    { id: "a", label: "a - vertical stretch", min: -6, max: 6, step: 0.1, default: 1, unit: "" },
+    { id: "b", label: "b - horizontal shift", min: -8, max: 8, step: 0.1, default: 0, unit: "" },
+    { id: "c", label: "c - vertical shift", min: -8, max: 8, step: 0.1, default: 0, unit: "" }
+  ],
+  getFormulaLatex(p) {
+    const fmt = (n) => {
+      const clean = Number(Number(n).toPrecision(8));
+      return clean === 0 ? 0 : clean;
+    };
+    const a = fmt(p.a);
+    const b = fmt(p.b);
+    const c = fmt(p.c);
+    const denom = b === 0 ? "x" : `x ${b >= 0 ? "+" : "-"} ${fmt(Math.abs(b))}`;
+    const outer = c === 0 ? "" : ` ${c >= 0 ? "+" : "-"} ${fmt(Math.abs(c))}`;
+    return String.raw`f(x) = \frac{${a}}{${denom}}${outer}`;
+  },
+  getLiveValuesHTML(p) {
+    const vx = -p.b;
+    const hy = p.c;
+    if (Math.abs(p.a) < 1e-6) {
+      return `Degenerate line (a = 0, x ≠ ${vx.toFixed(2)})<br>y = ${hy.toFixed(2)}`;
+    }
+    const xInt = Math.abs(p.c) >= 1e-6
+      ? `x-intercept: (${(-p.a / p.c - p.b).toFixed(2)}, 0)`
+      : "No x-intercept (horizontal asymptote y = 0)";
+    const yInt = Math.abs(p.b) >= 1e-6
+      ? `y-intercept: (0, ${(p.a / p.b + p.c).toFixed(2)})`
+      : "No y-intercept (vertical asymptote x = 0)";
+    return `Vertical asymptote: x = ${vx.toFixed(2)}<br>` +
+           `Horizontal asymptote: y = ${hy.toFixed(2)}<br>` +
+           `Domain: x ≠ ${vx.toFixed(2)}<br>` +
+           `Range: y ≠ ${hy.toFixed(2)}<br>` +
+           `${xInt}<br>${yInt}`;
+  },
+  getDefaultTrackerX(p) {
+    return 1 - p.b;
+  },
+  clampTrackerX(x, p) {
+    if (!Number.isFinite(x)) return 1 - p.b;
+    const dx = x + p.b;
+    if (Math.abs(dx) < 1e-4) {
+      return -p.b + (dx >= 0 ? 1e-4 : -1e-4);
+    }
+    return x;
+  },
+  validateTrackerX(x, p) {
+    if (!Number.isFinite(x) || Math.abs(x + p.b) < 1e-6) {
+      return { valid: false };
+    }
+    return { valid: true, x };
+  },
+  solveXForY(y, p, currentX) {
+    if (!Number.isFinite(y)) return { valid: false };
+    if (Math.abs(p.a) < 1e-9) {
+      if (Math.abs(y - p.c) <= 1e-6) {
+        return { valid: true, x: Number.isFinite(currentX) ? this.clampTrackerX(currentX, p) : 1 - p.b };
+      }
+      return { valid: false };
+    }
+    if (Math.abs(y - p.c) < 1e-7) {
+      return { valid: false };
+    }
+    return { valid: true, x: p.a / (y - p.c) - p.b };
+  },
+  transformTrackerX(x, prevP, nextP) {
+    const prevX = Number.isFinite(x) ? x : 1 - prevP.b;
+    return this.clampTrackerX(prevX + prevP.b - nextP.b, nextP);
+  },
+  evaluateAtX(x, p) {
+    const dx = x + p.b;
+    if (Math.abs(dx) < 1e-6) return p.c;
+    return p.a / dx + p.c;
+  },
+  renderBackground(ctx, width, height, view) {
+    if (window.renderCoordinateGrid) {
+      window.renderCoordinateGrid(ctx, width, height, view, true);
+    }
+  },
+  renderCurve(ctx, width, height, p, options) {
+    const view = options && options.view;
+    const metrics = window.getCoordinateMetrics
+      ? window.getCoordinateMetrics(width, height, view)
+      : { scale: 32, cx: width / 2, cy: height / 2 };
+    const { scale, cx, cy } = metrics;
+    const isActive = !options || options.isActive !== false;
+    const isHovered = Boolean(options && options.isHovered);
+    const isDragging = Boolean(options && options.isDragging);
+    const plotColor = p.plotColor || "#38bdf8";
+
+    if (window.renderAsymptotes) {
+      window.renderAsymptotes(ctx, width, height, view, {
+        vertical: [-p.b],
+        horizontal: [p.c]
+      });
+    }
+
+    const asymPx = cx - p.b * scale;
+    ctx.save();
+    ctx.strokeStyle = plotColor;
+    ctx.lineWidth = isActive ? 3 : 2.5;
+    ctx.globalAlpha = isActive ? 1 : 0.82;
+    ctx.beginPath();
+
+    let started = false;
+    let prevSign = 0;
+    let prevPy = null;
+    for (let px = 0; px <= width; px += 1.5) {
+      const x = (px - cx) / scale;
+      const dx = x + p.b;
+      const sign = dx >= 0 ? 1 : -1;
+      if (Math.abs(px - asymPx) < 0.75 || Math.abs(dx) < 1e-5) {
+        started = false;
+        prevSign = sign;
+        prevPy = null;
+        continue;
+      }
+      const y = p.a / dx + p.c;
+      const py = Math.max(-10000, Math.min(height + 10000, cy - y * scale));
+      if (!started || (prevSign !== 0 && sign !== prevSign) || (prevPy !== null && Math.abs(py - prevPy) > height * 1.25)) {
+        ctx.moveTo(px, py);
+        started = true;
+      } else {
+        ctx.lineTo(px, py);
+      }
+      prevSign = sign;
+      prevPy = py;
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    const tx = this.clampTrackerX(
+      options && options.trackerX !== undefined ? options.trackerX : this.getDefaultTrackerX(p),
+      p
+    );
+    const ty = this.evaluateAtX(tx, p);
+
+    if (window.renderCurvePoint) {
+      window.renderCurvePoint(ctx, width, height, {
+        x: tx,
+        y: ty,
+        color: plotColor,
+        isActive,
+        isHovered,
+        isDragging,
+        isLabelHovered: Boolean(options && options.isLabelHovered),
+        hideLabel: Boolean(options && options.hideLabel),
+        tabIndex: options && options.tabIndex,
+        view
+      });
+    }
+
+    return `Point: (${tx.toFixed(2)}; ${ty.toFixed(2)}) | x ≠ ${(-p.b).toFixed(2)}`;
+  },
+  render(ctx, width, height, p, _simState, view) {
+    this.renderBackground(ctx, width, height, view);
+    return this.renderCurve(ctx, width, height, p, {
+      isActive: true,
+      multi: false,
+      view,
+      trackerX: this.getDefaultTrackerX(p)
+    });
+  }
+});

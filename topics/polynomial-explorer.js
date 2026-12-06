@@ -1,0 +1,170 @@
+window.registerTopic({
+  id: "polynomial-explorer",
+  category: "Mathematics • Algebra",
+  title: "n-th Polynomial",
+  genericFormula: String.raw`f(x) = a(x + b)^n + c`,
+  description: "Adjust degree n, stretch a, and shifts b and c to explore f(x) = a(x + b)ⁿ + c across odd and even powers.",
+  animated: false,
+  sliders: [
+    { id: "n", label: "n - degree", min: 1, max: 6, step: 1, default: 3, unit: "" },
+    { id: "a", label: "a - vertical stretch", min: -3, max: 3, step: 0.05, default: 1, unit: "" },
+    { id: "b", label: "b - horizontal shift", min: -8, max: 8, step: 0.1, default: 0, unit: "" },
+    { id: "c", label: "c - vertical shift", min: -10, max: 10, step: 0.1, default: 0, unit: "" }
+  ],
+  onParamChange(p) {
+    const rounded = Math.round(Number(p.n));
+    p.n = Number.isFinite(rounded) ? Math.max(1, Math.min(12, rounded)) : 3;
+  },
+  getGenericFormulaLatex(p) {
+    const n = Math.max(1, Math.round(p && p.n ? p.n : 3));
+    return n === 1
+      ? String.raw`f(x) = a(x + b) + c`
+      : String.raw`f(x) = a(x + b)^{${n}} + c`;
+  },
+  getFormulaLatex(p) {
+    const fmt = (val) => {
+      const clean = Number(Number(val).toPrecision(8));
+      return clean === 0 ? 0 : clean;
+    };
+    const n = Math.max(1, Math.round(p.n));
+    const a = fmt(p.a);
+    const b = fmt(p.b);
+    const c = fmt(p.c);
+
+    const coeffA = a === 1 ? "" : a === -1 ? "-" : `${a}`;
+    const expSuffix = n === 1 ? "" : `^{${n}}`;
+    const baseTerm = b === 0
+      ? (n === 1 ? "x" : `x${expSuffix}`)
+      : `(x ${b >= 0 ? "+" : "-"} ${fmt(Math.abs(b))})${expSuffix}`;
+    const outer = c === 0 ? "" : ` ${c >= 0 ? "+" : "-"} ${fmt(Math.abs(c))}`;
+    return String.raw`f(x) = ${coeffA}${baseTerm}${outer}`;
+  },
+  getLiveValuesHTML(p) {
+    const n = Math.max(1, Math.round(p.n));
+    const vx = -p.b;
+    const vy = p.c;
+    const yInt = p.a * Math.pow(p.b, n) + p.c;
+    const parity = n % 2 === 0 ? "Even power (symmetric)" : "Odd power";
+    const keyLabel = n === 1 ? "Anchor" : n % 2 === 0 ? "Vertex" : "Inflection point";
+
+    if (Math.abs(p.a) < 1e-6) {
+      const rootText = Math.abs(p.c) < 1e-6 ? "x-intercepts: All real x" : "No real roots";
+      return `Constant line (a = 0)<br>y = ${p.c.toFixed(2)}<br>${rootText}<br>y-intercept: (0, ${p.c.toFixed(2)})`;
+    }
+
+    const rhs = -p.c / p.a;
+    let rootsText = "No real roots";
+    if (n % 2 === 0) {
+      if (rhs > 1e-9) {
+        const delta = Math.pow(rhs, 1 / n);
+        rootsText = `Roots: x₁ = ${(vx - delta).toFixed(2)}, x₂ = ${(vx + delta).toFixed(2)}`;
+      } else if (Math.abs(rhs) <= 1e-9) {
+        rootsText = `Root (multiplicity ${n}): x = ${vx.toFixed(2)}`;
+      }
+    } else {
+      const sign = rhs < 0 ? -1 : 1;
+      const root = vx + sign * Math.pow(Math.abs(rhs), 1 / n);
+      rootsText = `Real root: x = ${root.toFixed(2)}`;
+    }
+
+    return `Degree n = ${n} (${parity})<br>` +
+           `${keyLabel}: (${vx.toFixed(2)}, ${vy.toFixed(2)})<br>` +
+           `${rootsText}<br>` +
+           `y-intercept: (0, ${yInt.toFixed(2)})`;
+  },
+  getDefaultTrackerX(p) {
+    return -p.b;
+  },
+  clampTrackerX(x) {
+    return Number.isFinite(x) ? x : 0;
+  },
+  validateTrackerX(x) {
+    return Number.isFinite(x) ? { valid: true, x } : { valid: false };
+  },
+  solveXForY(y, p, currentX) {
+    if (!Number.isFinite(y)) return { valid: false };
+    const n = Math.max(1, Math.round(p.n));
+    if (Math.abs(p.a) < 1e-9) {
+      return Math.abs(y - p.c) <= 1e-6
+        ? { valid: true, x: Number.isFinite(currentX) ? currentX : -p.b }
+        : { valid: false };
+    }
+    const rhs = (y - p.c) / p.a;
+    if (n % 2 === 0) {
+      if (rhs < -1e-9) return { valid: false };
+      return { valid: true, x: -p.b + Math.pow(Math.max(0, rhs), 1 / n) };
+    }
+    const sign = rhs < 0 ? -1 : 1;
+    return { valid: true, x: -p.b + sign * Math.pow(Math.abs(rhs), 1 / n) };
+  },
+  transformTrackerX(x, prevP, nextP) {
+    const prevX = Number.isFinite(x) ? x : -prevP.b;
+    return prevX + prevP.b - nextP.b;
+  },
+  evaluateAtX(x, p) {
+    const n = Math.max(1, Math.round(p.n));
+    return p.a * Math.pow(x + p.b, n) + p.c;
+  },
+  renderBackground(ctx, width, height, view) {
+    if (window.renderCoordinateGrid) {
+      window.renderCoordinateGrid(ctx, width, height, view, true);
+    }
+  },
+  renderCurve(ctx, width, height, p, options) {
+    const view = options && options.view;
+    const metrics = window.getCoordinateMetrics
+      ? window.getCoordinateMetrics(width, height, view)
+      : { scale: 32, cx: width / 2, cy: height / 2 };
+    const { scale, cx, cy } = metrics;
+    const isActive = !options || options.isActive !== false;
+    const isHovered = Boolean(options && options.isHovered);
+    const isDragging = Boolean(options && options.isDragging);
+    const plotColor = p.plotColor || "#38bdf8";
+
+    ctx.save();
+    ctx.strokeStyle = plotColor;
+    ctx.lineWidth = isActive ? 3 : 2.5;
+    ctx.globalAlpha = isActive ? 1 : 0.82;
+    ctx.beginPath();
+    for (let px = 0; px <= width; px += 1.5) {
+      const x = (px - cx) / scale;
+      const y = this.evaluateAtX(x, p);
+      const py = Math.max(-10000, Math.min(height + 10000, cy - y * scale));
+      if (px === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    const tx = this.clampTrackerX(
+      options && options.trackerX !== undefined ? options.trackerX : this.getDefaultTrackerX(p)
+    );
+    const ty = this.evaluateAtX(tx, p);
+
+    if (window.renderCurvePoint) {
+      window.renderCurvePoint(ctx, width, height, {
+        x: tx,
+        y: ty,
+        color: plotColor,
+        isActive,
+        isHovered,
+        isDragging,
+        isLabelHovered: Boolean(options && options.isLabelHovered),
+        hideLabel: Boolean(options && options.hideLabel),
+        tabIndex: options && options.tabIndex,
+        view
+      });
+    }
+
+    return `Point: (${tx.toFixed(2)}; ${ty.toFixed(2)})`;
+  },
+  render(ctx, width, height, p, _simState, view) {
+    this.renderBackground(ctx, width, height, view);
+    return this.renderCurve(ctx, width, height, p, {
+      isActive: true,
+      multi: false,
+      view,
+      trackerX: this.getDefaultTrackerX(p)
+    });
+  }
+});

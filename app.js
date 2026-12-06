@@ -26,6 +26,7 @@
   const pointEditorY = document.getElementById("pointEditorY");
 
   const STORAGE_KEY = "mathPhysicsLab.activeTopicId";
+  const SIDEBAR_GROUPS_KEY = "mathPhysicsLab.sidebarGroups";
   const THEME_STORAGE_KEY = "mathPhysicsLab.theme";
   const COLOR_STORAGE_PREFIX = "mathPhysicsLab.plotColor.";
   const DEFAULT_PLOT_COLOR = "#38bdf8";
@@ -71,7 +72,12 @@
   }
   window.addEventListener("resize", resizeCanvas);
 
-  function getGenericFormulaLatex(topic) {
+  function getGenericFormulaLatex(topic, currentParams) {
+    if (typeof topic.getGenericFormulaLatex === "function") {
+      try {
+        return topic.getGenericFormulaLatex(currentParams || params || {});
+      } catch (_) {}
+    }
     if (topic.genericFormula) return topic.genericFormula;
     if (typeof topic.getFormulaLatex === "function" && Array.isArray(topic.sliders)) {
       const defaults = {};
@@ -96,7 +102,45 @@
     }
   }
 
-  // Build Sidebar Navigation grouped by category
+  function loadSidebarGroupState() {
+    try {
+      const raw = localStorage.getItem(SIDEBAR_GROUPS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  function saveSidebarGroupState(state) {
+    try {
+      localStorage.setItem(SIDEBAR_GROUPS_KEY, JSON.stringify(state));
+    } catch (_) {}
+  }
+
+  function setGroupCollapsed(groupEl, toggleBtn, collapsed) {
+    groupEl.classList.toggle("collapsed", collapsed);
+    toggleBtn.setAttribute("aria-expanded", String(!collapsed));
+  }
+
+  function ensureTopicGroupExpanded(category) {
+    if (!category || !topicNav) return;
+    const groups = topicNav.querySelectorAll(".nav-group");
+    groups.forEach(groupEl => {
+      if (groupEl.dataset.category === category) {
+        const toggleBtn = groupEl.querySelector(".nav-group-toggle");
+        if (toggleBtn && groupEl.classList.contains("collapsed")) {
+          setGroupCollapsed(groupEl, toggleBtn, false);
+          const state = loadSidebarGroupState();
+          state[category] = true;
+          saveSidebarGroupState(state);
+        }
+      }
+    });
+  }
+
+  // Build Sidebar Navigation grouped into collapsible family submodules
   function buildSidebar() {
     const groups = {};
     window.LAB_TOPICS.forEach((t, idx) => {
@@ -104,17 +148,57 @@
       groups[t.category].push({ topic: t, idx });
     });
 
+    const savedState = loadSidebarGroupState();
     topicNav.innerHTML = "";
     Object.keys(groups).forEach(cat => {
-      const heading = document.createElement("div");
-      heading.className = "nav-group-title";
-      heading.textContent = cat;
-      topicNav.appendChild(heading);
+      const isExpanded = savedState[cat] !== false;
+
+      const groupEl = document.createElement("div");
+      groupEl.className = "nav-group" + (isExpanded ? "" : " collapsed");
+      groupEl.dataset.category = cat;
+
+      const toggleBtn = document.createElement("button");
+      toggleBtn.type = "button";
+      toggleBtn.className = "nav-group-toggle";
+      toggleBtn.setAttribute("aria-expanded", String(isExpanded));
+
+      const labelSpan = document.createElement("span");
+      labelSpan.className = "nav-group-label";
+      labelSpan.textContent = cat;
+
+      const chevronSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      chevronSvg.setAttribute("viewBox", "0 0 16 16");
+      chevronSvg.setAttribute("fill", "none");
+      chevronSvg.setAttribute("class", "nav-group-chevron");
+      chevronSvg.setAttribute("aria-hidden", "true");
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", "M4 6l4 4 4-4");
+      path.setAttribute("stroke", "currentColor");
+      path.setAttribute("stroke-width", "1.8");
+      path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("stroke-linejoin", "round");
+      chevronSvg.appendChild(path);
+
+      toggleBtn.appendChild(labelSpan);
+      toggleBtn.appendChild(chevronSvg);
+
+      const itemsContainer = document.createElement("div");
+      itemsContainer.className = "nav-group-items";
+
+      toggleBtn.addEventListener("click", () => {
+        const nextCollapsed = !groupEl.classList.contains("collapsed");
+        setGroupCollapsed(groupEl, toggleBtn, nextCollapsed);
+        const state = loadSidebarGroupState();
+        state[cat] = !nextCollapsed;
+        saveSidebarGroupState(state);
+      });
 
       groups[cat].forEach(({ topic, idx }) => {
         const btn = document.createElement("button");
+        btn.type = "button";
         btn.className = "topic-btn";
         btn.textContent = topic.title;
+        btn.title = topic.title;
         btn.dataset.index = idx;
         btn.dataset.topicId = topic.id || String(idx);
 
@@ -122,8 +206,12 @@
           selectTopic(idx);
           document.getElementById("sidebar").classList.remove("open");
         });
-        topicNav.appendChild(btn);
+        itemsContainer.appendChild(btn);
       });
+
+      groupEl.appendChild(toggleBtn);
+      groupEl.appendChild(itemsContainer);
+      topicNav.appendChild(groupEl);
     });
   }
 
@@ -133,7 +221,7 @@
 
   function renderGenericFormula() {
     if (!activeTopic || !genericFormulaDisplay) return;
-    const latex = getGenericFormulaLatex(activeTopic);
+    const latex = getGenericFormulaLatex(activeTopic, params);
     genericFormulaDisplay.style.display = latex ? "" : "none";
     renderMathTo(genericFormulaDisplay, latex);
   }
@@ -342,6 +430,44 @@
     }
   };
 
+  window.renderAsymptotes = function (ctx, width, height, view, asymptotes) {
+    if (!asymptotes) return;
+    const { scale, cx, cy } = window.getCoordinateMetrics(width, height, view);
+    const isLight = document.documentElement.dataset.theme === "light";
+    const stroke = asymptotes.color || (isLight ? "rgba(100, 116, 139, 0.5)" : "rgba(148, 163, 184, 0.38)");
+
+    ctx.save();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.25;
+    ctx.setLineDash([6, 5]);
+
+    if (Array.isArray(asymptotes.vertical)) {
+      asymptotes.vertical.forEach(vx => {
+        if (!Number.isFinite(vx)) return;
+        const px = cx + vx * scale;
+        if (px < -10 || px > width + 10) return;
+        ctx.beginPath();
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px, height);
+        ctx.stroke();
+      });
+    }
+
+    if (Array.isArray(asymptotes.horizontal)) {
+      asymptotes.horizontal.forEach(hy => {
+        if (!Number.isFinite(hy)) return;
+        const py = cy - hy * scale;
+        if (py < -10 || py > height + 10) return;
+        ctx.beginPath();
+        ctx.moveTo(0, py);
+        ctx.lineTo(width, py);
+        ctx.stroke();
+      });
+    }
+
+    ctx.restore();
+  };
+
   function formatPointNumber(val, zoom) {
     const decimals = zoom >= 2.5 ? 3 : 2;
     const threshold = Math.pow(10, -decimals) * 0.5;
@@ -471,6 +597,9 @@
       p._lastSignA = p.signA;
       p._lastA = p.a;
     }
+    if (p.freqMode !== undefined) {
+      p._lastFreqMode = p.freqMode;
+    }
     return p;
   }
 
@@ -572,6 +701,9 @@
       if (activeTopic.id === "sqrt-explorer") {
         params._lastSignA = params.signA;
         params._lastA = params.a;
+      }
+      if (params.freqMode !== undefined) {
+        params._lastFreqMode = params.freqMode;
       }
       if (activeTopic.onParamChange) {
         activeTopic.onParamChange(params, simState);
@@ -687,8 +819,9 @@
       const row = document.createElement("div");
       row.className = "slider-label-row";
 
+      const getLabel = () => (typeof s.getLabel === "function" ? s.getLabel(params) : s.label);
       const labelSpan = document.createElement("span");
-      labelSpan.textContent = s.label;
+      labelSpan.textContent = getLabel();
 
       const inputGroup = document.createElement("div");
       inputGroup.className = "param-input-group";
@@ -699,7 +832,7 @@
       textInput.className = "param-num-input";
       textInput.id = `num-${s.id}`;
       textInput.value = initialVal;
-      textInput.setAttribute("aria-label", `${s.label} value`);
+      textInput.setAttribute("aria-label", `${getLabel()} value`);
 
       inputGroup.appendChild(textInput);
 
@@ -721,6 +854,9 @@
       rangeInput.value = initialVal;
 
       syncParamUI[s.id] = () => {
+        const nextLabel = getLabel();
+        labelSpan.textContent = nextLabel;
+        textInput.setAttribute("aria-label", `${nextLabel} value`);
         const val = params[s.id];
         if (val < parseFloat(rangeInput.min)) rangeInput.min = val;
         if (val > parseFloat(rangeInput.max)) rangeInput.max = val;
@@ -867,6 +1003,7 @@
     if (!activeTopic) return;
 
     persistActiveTopic(activeTopic, index);
+    ensureTopicGroupExpanded(activeTopic.category);
 
     document.querySelectorAll(".topic-btn").forEach(b => {
       b.classList.toggle("active", Number(b.dataset.index) === index);
@@ -968,6 +1105,7 @@
 
   function updateFormulaAndReadout() {
     if (!activeTopic) return;
+    renderGenericFormula();
     renderMath(activeTopic.getFormulaLatex(params));
     liveValuesDisplay.innerHTML = activeTopic.getLiveValuesHTML
       ? activeTopic.getLiveValuesHTML(params, simState)

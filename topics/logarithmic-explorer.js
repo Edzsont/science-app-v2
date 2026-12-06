@@ -1,0 +1,177 @@
+window.registerTopic({
+  id: "logarithmic-explorer",
+  category: "Mathematics • Exp & Log",
+  title: "Logarithmic Function",
+  genericFormula: String.raw`f(x) = a \cdot \log_d(x + b) + c`,
+  description: "Adjust base d, vertical stretch a, and shifts b and c to explore logarithmic curves, vertical asymptotes, and domain constraints.",
+  animated: false,
+  sliders: [
+    { id: "d", label: "d - base", min: 0.2, max: 10, step: 0.1, default: 2, unit: "" },
+    { id: "a", label: "a - vertical stretch", min: -4, max: 4, step: 0.1, default: 1, unit: "" },
+    { id: "b", label: "b - horizontal shift", min: -8, max: 8, step: 0.1, default: 0, unit: "" },
+    { id: "c", label: "c - vertical shift", min: -8, max: 8, step: 0.1, default: 0, unit: "" }
+  ],
+  onParamChange(p) {
+    if (!Number.isFinite(p.d) || p.d <= 0) p.d = 0.1;
+  },
+  getFormulaLatex(p) {
+    const fmt = (n) => {
+      const clean = Number(Number(n).toPrecision(8));
+      return clean === 0 ? 0 : clean;
+    };
+    const d = fmt(Math.max(1e-4, p.d));
+    const a = fmt(p.a);
+    const b = fmt(p.b);
+    const c = fmt(p.c);
+
+    const inner = b === 0 ? "x" : `x ${b >= 0 ? "+" : "-"} ${fmt(Math.abs(b))}`;
+    const coeffA = a === 1 ? "" : a === -1 ? "-" : `${a}`;
+    const outer = c === 0 ? "" : ` ${c >= 0 ? "+" : "-"} ${fmt(Math.abs(c))}`;
+    return String.raw`f(x) = ${coeffA}\log_{${d}}(${inner})${outer}`;
+  },
+  getLiveValuesHTML(p) {
+    const vx = -p.b;
+    const d = Math.max(1e-4, p.d);
+    if (Math.abs(d - 1) < 1e-6) {
+      return `Undefined for base d = 1<br>Domain requires d > 0, d ≠ 1`;
+    }
+    const rangeText = Math.abs(p.a) >= 1e-6 ? "(-∞, +∞)" : `{${p.c.toFixed(2)}}`;
+    let xIntText = "No x-intercept";
+    if (Math.abs(p.a) >= 1e-6) {
+      const xInt = Math.pow(d, -p.c / p.a) - p.b;
+      xIntText = `x-intercept: (${xInt.toFixed(2)}, 0)`;
+    } else if (Math.abs(p.c) < 1e-6) {
+      xIntText = `x-intercept: All x > ${vx.toFixed(2)}`;
+    }
+    const yIntText = p.b > 1e-9
+      ? `y-intercept: (0, ${(p.a * (Math.log(p.b) / Math.log(d)) + p.c).toFixed(2)})`
+      : "No y-intercept (x = 0 outside domain)";
+
+    return `Vertical asymptote: x = ${vx.toFixed(2)}<br>` +
+           `Domain: (${vx.toFixed(2)}, +∞)<br>` +
+           `Range: ${rangeText}<br>` +
+           `${xIntText}<br>${yIntText}`;
+  },
+  getDefaultTrackerX(p) {
+    return 1 - p.b;
+  },
+  clampTrackerX(x, p) {
+    if (!Number.isFinite(x)) return 1 - p.b;
+    return Math.max(-p.b + 1e-4, x);
+  },
+  validateTrackerX(x, p) {
+    if (!Number.isFinite(x) || x + p.b <= 1e-9) {
+      return { valid: false };
+    }
+    return { valid: true, x };
+  },
+  solveXForY(y, p, currentX) {
+    const d = Math.max(1e-4, p.d);
+    if (!Number.isFinite(y) || Math.abs(d - 1) < 1e-6) return { valid: false };
+    if (Math.abs(p.a) < 1e-9) {
+      return Math.abs(y - p.c) <= 1e-6
+        ? { valid: true, x: this.clampTrackerX(currentX, p) }
+        : { valid: false };
+    }
+    const exp = (y - p.c) / p.a;
+    if (exp > 300 || exp < -300) return { valid: false };
+    const x = Math.pow(d, exp) - p.b;
+    return Number.isFinite(x) ? { valid: true, x } : { valid: false };
+  },
+  transformTrackerX(x, prevP, nextP) {
+    const prevX = Number.isFinite(x) ? x : 1 - prevP.b;
+    return this.clampTrackerX(prevX + prevP.b - nextP.b, nextP);
+  },
+  evaluateAtX(x, p) {
+    const d = Math.max(1e-4, p.d);
+    if (Math.abs(d - 1) < 1e-6) return p.c;
+    const arg = x + p.b;
+    if (arg <= 1e-12) return p.c;
+    return p.a * (Math.log(arg) / Math.log(d)) + p.c;
+  },
+  renderBackground(ctx, width, height, view) {
+    if (window.renderCoordinateGrid) {
+      window.renderCoordinateGrid(ctx, width, height, view, true);
+    }
+  },
+  renderCurve(ctx, width, height, p, options) {
+    const view = options && options.view;
+    const metrics = window.getCoordinateMetrics
+      ? window.getCoordinateMetrics(width, height, view)
+      : { scale: 32, cx: width / 2, cy: height / 2 };
+    const { scale, cx, cy } = metrics;
+    const isActive = !options || options.isActive !== false;
+    const isHovered = Boolean(options && options.isHovered);
+    const isDragging = Boolean(options && options.isDragging);
+    const plotColor = p.plotColor || "#38bdf8";
+
+    if (window.renderAsymptotes) {
+      window.renderAsymptotes(ctx, width, height, view, { vertical: [-p.b] });
+    }
+
+    const d = Math.max(1e-4, p.d);
+    if (Math.abs(d - 1) >= 1e-6) {
+      const asymPx = cx - p.b * scale;
+      ctx.save();
+      ctx.strokeStyle = plotColor;
+      ctx.lineWidth = isActive ? 3 : 2.5;
+      ctx.globalAlpha = isActive ? 1 : 0.82;
+      ctx.beginPath();
+
+      let started = false;
+      const startPx = Math.max(0, Math.floor(asymPx) + 0.05);
+      if (asymPx >= -5 && asymPx <= width) {
+        const tinyY = this.evaluateAtX(1e-4 - p.b, p);
+        const tinyPy = Math.max(-10000, Math.min(height + 10000, cy - tinyY * scale));
+        ctx.moveTo(asymPx + 0.05, tinyPy);
+        started = true;
+      }
+      for (let px = Math.max(0, Math.ceil(startPx)); px <= width; px += 1.5) {
+        const x = (px - cx) / scale;
+        if (x + p.b <= 0) continue;
+        const y = this.evaluateAtX(x, p);
+        const py = Math.max(-10000, Math.min(height + 10000, cy - y * scale));
+        if (!started) {
+          ctx.moveTo(px, py);
+          started = true;
+        } else {
+          ctx.lineTo(px, py);
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const tx = this.clampTrackerX(
+      options && options.trackerX !== undefined ? options.trackerX : this.getDefaultTrackerX(p),
+      p
+    );
+    const ty = this.evaluateAtX(tx, p);
+
+    if (window.renderCurvePoint) {
+      window.renderCurvePoint(ctx, width, height, {
+        x: tx,
+        y: ty,
+        color: plotColor,
+        isActive,
+        isHovered,
+        isDragging,
+        isLabelHovered: Boolean(options && options.isLabelHovered),
+        hideLabel: Boolean(options && options.hideLabel),
+        tabIndex: options && options.tabIndex,
+        view
+      });
+    }
+
+    return `Point: (${tx.toFixed(2)}; ${ty.toFixed(2)}) | Domain: x > ${(-p.b).toFixed(2)}`;
+  },
+  render(ctx, width, height, p, _simState, view) {
+    this.renderBackground(ctx, width, height, view);
+    return this.renderCurve(ctx, width, height, p, {
+      isActive: true,
+      multi: false,
+      view,
+      trackerX: this.getDefaultTrackerX(p)
+    });
+  }
+});

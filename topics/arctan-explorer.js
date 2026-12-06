@@ -1,0 +1,137 @@
+(function () {
+  const T = window.TrigLabHelpers;
+
+  window.registerTopic({
+    id: "arctan-explorer",
+    category: "Mathematics • Trigonometry",
+    title: "Arctangent (arctan)",
+    description: "Explore y = A·arctan(ωx + φ) + c (or 2πfx + φ) with bounded range and horizontal asymptotes.",
+    animated: false,
+    sliders: T.makeTrigSliders("A - vertical stretch"),
+    onParamChange(p) {
+      T.syncFreqMode(p);
+    },
+    getGenericFormulaLatex(p) {
+      return T.getGenericWaveLatex(String.raw`\arctan`, p);
+    },
+    getFormulaLatex(p) {
+      return T.formatWaveLatex(String.raw`\arctan`, p);
+    },
+    getLiveValuesHTML(p) {
+      const halfRange = Math.abs(p.A) * (Math.PI / 2);
+      const low = p.c - halfRange;
+      const high = p.c + halfRange;
+      const asymText = Math.abs(p.A) >= 1e-6
+        ? `Horizontal asymptotes: y = ${low.toFixed(2)}, y = ${high.toFixed(2)}`
+        : `Constant line: y = ${p.c.toFixed(2)}`;
+      return `Scale: A = ${p.A.toFixed(2)}<br>` +
+             `${T.formatFreqSummary(p)}<br>` +
+             `Domain: (-∞, +∞)<br>` +
+             `Range: ${Math.abs(p.A) >= 1e-6 ? `(${low.toFixed(2)}, ${high.toFixed(2)})` : `{${p.c.toFixed(2)}}`}<br>` +
+             `${asymText}`;
+    },
+    getDefaultTrackerX(p) {
+      return T.getDefaultWaveTrackerX(p);
+    },
+    clampTrackerX(x) {
+      return Number.isFinite(x) ? x : 0;
+    },
+    validateTrackerX(x) {
+      return Number.isFinite(x) ? { valid: true, x } : { valid: false };
+    },
+    solveXForY(y, p, currentX) {
+      if (!Number.isFinite(y)) return { valid: false };
+      const omega = T.getOmega(p);
+      if (Math.abs(p.A) < 1e-9) {
+        return Math.abs(y - p.c) <= 1e-6
+          ? { valid: true, x: Number.isFinite(currentX) ? currentX : T.getDefaultWaveTrackerX(p) }
+          : { valid: false };
+      }
+      const t = (y - p.c) / p.A;
+      if (Math.abs(t) >= Math.PI / 2 - 1e-9) return { valid: false };
+      if (Math.abs(omega) < 1e-9) {
+        const y0 = p.A * Math.atan(p.phi) + p.c;
+        return Math.abs(y - y0) <= 1e-6
+          ? { valid: true, x: Number.isFinite(currentX) ? currentX : 0 }
+          : { valid: false };
+      }
+      const arg = Math.tan(t);
+      return { valid: true, x: (arg - p.phi) / omega };
+    },
+    transformTrackerX(x, prevP, nextP) {
+      return T.transformWaveTrackerX(x, prevP, nextP);
+    },
+    evaluateAtX(x, p) {
+      return p.A * Math.atan(T.getOmega(p) * x + p.phi) + p.c;
+    },
+    renderBackground(ctx, width, height, view) {
+      if (window.renderCoordinateGrid) {
+        window.renderCoordinateGrid(ctx, width, height, view, true);
+      }
+    },
+    renderCurve(ctx, width, height, p, options) {
+      const view = options && options.view;
+      const metrics = window.getCoordinateMetrics
+        ? window.getCoordinateMetrics(width, height, view)
+        : { scale: 32, cx: width / 2, cy: height / 2 };
+      const { scale, cx, cy } = metrics;
+      const isActive = !options || options.isActive !== false;
+      const isHovered = Boolean(options && options.isHovered);
+      const isDragging = Boolean(options && options.isDragging);
+      const plotColor = p.plotColor || "#38bdf8";
+
+      const halfRange = Math.abs(p.A) * (Math.PI / 2);
+      if (window.renderAsymptotes && Math.abs(p.A) >= 1e-6) {
+        window.renderAsymptotes(ctx, width, height, view, {
+          horizontal: [p.c - halfRange, p.c + halfRange]
+        });
+      }
+
+      ctx.save();
+      ctx.strokeStyle = plotColor;
+      ctx.lineWidth = isActive ? 3 : 2.5;
+      ctx.globalAlpha = isActive ? 1 : 0.82;
+      ctx.beginPath();
+      for (let px = 0; px <= width; px += 1.5) {
+        const x = (px - cx) / scale;
+        const y = this.evaluateAtX(x, p);
+        const py = Math.max(-10000, Math.min(height + 10000, cy - y * scale));
+        if (px === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      const tx = this.clampTrackerX(
+        options && options.trackerX !== undefined ? options.trackerX : this.getDefaultTrackerX(p)
+      );
+      const ty = this.evaluateAtX(tx, p);
+
+      if (window.renderCurvePoint) {
+        window.renderCurvePoint(ctx, width, height, {
+          x: tx,
+          y: ty,
+          color: plotColor,
+          isActive,
+          isHovered,
+          isDragging,
+          isLabelHovered: Boolean(options && options.isLabelHovered),
+          hideLabel: Boolean(options && options.hideLabel),
+          tabIndex: options && options.tabIndex,
+          view
+        });
+      }
+
+      return `Point: (${tx.toFixed(2)}; ${ty.toFixed(2)})`;
+    },
+    render(ctx, width, height, p, _simState, view) {
+      this.renderBackground(ctx, width, height, view);
+      return this.renderCurve(ctx, width, height, p, {
+        isActive: true,
+        multi: false,
+        view,
+        trackerX: this.getDefaultTrackerX(p)
+      });
+    }
+  });
+})();
