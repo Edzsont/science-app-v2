@@ -22,8 +22,12 @@
   const zoomResetBtn = document.getElementById("zoomResetBtn");
   const zoomOutBtn = document.getElementById("zoomOutBtn");
   const simTransportControls = document.getElementById("simTransportControls");
-  const playPauseBtn = document.getElementById("playPauseBtn");
-  const resetSimBtn = document.getElementById("resetSimBtn");
+  const simPlayBtn = document.getElementById("simPlayBtn");
+  const simPauseBtn = document.getElementById("simPauseBtn");
+  const simStopBtn = document.getElementById("simStopBtn");
+  const simSpeedInput = document.getElementById("simSpeedInput");
+  const simSpeedCustomWrap = simSpeedInput ? simSpeedInput.closest(".sim-speed-custom") : null;
+  const simSpeedPresetBtns = Array.from(document.querySelectorAll(".sim-speed-btn"));
   const langSelect = document.getElementById("langSelect");
   const themeToggleBtn = document.getElementById("themeToggleBtn");
   const sidebarEl = document.getElementById("sidebar");
@@ -50,13 +54,21 @@
   let committedSimParams = {};
   let hasPendingSimCommit = false;
   let simState = {};
+  let playbackStatus = "playing"; // "playing" | "paused" | "stopped"
   let isPlaying = true;
+  let simPlaybackSpeed = 1;
+  const MIN_SIM_SPEED = 0.05;
+  const MAX_SIM_SPEED = 10;
   let lastTimestamp = 0;
   let syncParamUI = {};
   let viewState = { zoom: 1, offsetX: 0, offsetY: 0 };
   let pointHitTargets = {};
   let lastCanvasFormulaKey = "";
   let lastLiveValuesHTML = "";
+  let canvasLogicalWidth = 800;
+  let canvasLogicalHeight = 500;
+  let isDraggingRangeSlider = false;
+  let hasPendingLiveDetailsUpdate = false;
 
   // Pointer & touch gesture state (RMB desktop pan, 2-finger touch pan, LMB point edit)
   let panMode = null; // null | "rmb" | "touch2"
@@ -133,9 +145,32 @@
     return t("ui.graphTabLabel", { n });
   }
 
+  function updateCanvasHudAvoidRects() {
+    if (!canvas || !canvas.parentElement || typeof canvasEngine.setHudAvoidRects !== "function") {
+      return;
+    }
+    const parentRect = canvas.parentElement.getBoundingClientRect();
+    const rects = [];
+    [overlayReadout, canvasFormulaOverlay, canvasZoomControls].forEach(el => {
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        rects.push({
+          x: r.left - parentRect.left,
+          y: r.top - parentRect.top,
+          w: r.width,
+          h: r.height
+        });
+      }
+    });
+    canvasEngine.setHudAvoidRects(rects);
+  }
+
   function resizeCanvas() {
     if (!canvas || !canvas.parentElement) return;
     const rect = canvas.parentElement.getBoundingClientRect();
+    canvasLogicalWidth = Math.max(1, rect.width);
+    canvasLogicalHeight = Math.max(1, rect.height);
     const dpr = window.devicePixelRatio || 1;
     const targetW = Math.max(1, Math.round(rect.width * dpr));
     const targetH = Math.max(1, Math.round(rect.height * dpr));
@@ -145,6 +180,7 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       requestRender();
     }
+    updateCanvasHudAvoidRects();
   }
 
   let resizeRafId = null;
@@ -380,11 +416,15 @@
   }
 
   function supportsCoordinateZoom(topic) {
-    return Boolean(topic && !topic.animated && typeof topic.renderBackground === "function");
+    return Boolean(topic && typeof topic.renderBackground === "function");
+  }
+
+  function supportsCurvePointEditing(topic) {
+    return Boolean(topic && !topic.animated && typeof topic.evaluateAtX === "function");
   }
 
   function updateIdleCursor() {
-    if (!supportsCoordinateZoom(activeTopic)) {
+    if (!supportsCurvePointEditing(activeTopic)) {
       canvas.style.cursor = "default";
       return;
     }
@@ -410,7 +450,14 @@
 
   function resetView() {
     hoverCurvePoint = null;
-    viewState = { zoom: 1, offsetX: 0, offsetY: 0 };
+    if (activeTopic && typeof activeTopic.getDefaultView === "function") {
+      const width = (canvas.parentElement && canvas.parentElement.clientWidth) || 800;
+      const height = (canvas.parentElement && canvas.parentElement.clientHeight) || 500;
+      const viewParams = activeTopic.animated ? committedSimParams : params;
+      viewState = activeTopic.getDefaultView(width, height, viewParams);
+    } else {
+      viewState = { zoom: 1, offsetX: 0, offsetY: 0 };
+    }
     updateZoomUI();
     requestRender();
   }
@@ -601,6 +648,8 @@
         params._lastFreqMode = params.freqMode;
       }
       hasPendingSimCommit = false;
+      hasPendingLiveDetailsUpdate = false;
+      isDraggingRangeSlider = false;
       committedSimParams = { ...params };
       if (activeTopic.onParamChange) {
         activeTopic.onParamChange(activeTopic.animated ? committedSimParams : params, simState);
@@ -767,9 +816,16 @@
       };
 
       function applyValue(val, source) {
+        let clampedVal = val;
+        if (typeof s.strictMin === "number" && clampedVal < s.strictMin) {
+          clampedVal = s.strictMin;
+        }
+        if (typeof s.strictMax === "number" && clampedVal > s.strictMax) {
+          clampedVal = s.strictMax;
+        }
         const prevParams = { ...params };
         hoverCurvePoint = null;
-        params[s.id] = val;
+        params[s.id] = clampedVal;
         if (activeTopic && activeTopic.animated) {
           hasPendingSimCommit = true;
         } else {
@@ -779,26 +835,41 @@
           updateActiveTabTrackerOnParamChange(prevParams);
         }
         if (source !== "range") {
-          if (val < parseFloat(rangeInput.min)) rangeInput.min = val;
-          if (val > parseFloat(rangeInput.max)) rangeInput.max = val;
-          rangeInput.value = val;
+          if (clampedVal < parseFloat(rangeInput.min)) rangeInput.min = clampedVal;
+          if (clampedVal > parseFloat(rangeInput.max)) rangeInput.max = clampedVal;
+          rangeInput.value = clampedVal;
         }
         if (source !== "text") {
-          textInput.value = val;
+          textInput.value = clampedVal;
         }
         textInput.classList.remove("invalid");
         refreshAllParamUI();
-        updateFormulaAndReadout();
+        if (source === "range") {
+          hasPendingLiveDetailsUpdate = true;
+        } else {
+          updateFormulaAndReadout();
+        }
         requestRender();
       }
+
+      rangeInput.addEventListener("pointerdown", () => {
+        isDraggingRangeSlider = true;
+      });
 
       rangeInput.addEventListener("input", () => {
         applyValue(parseFloat(rangeInput.value), "range");
       });
 
       rangeInput.addEventListener("change", () => {
+        isDraggingRangeSlider = false;
+        const hadPending = hasPendingLiveDetailsUpdate;
+        hasPendingLiveDetailsUpdate = false;
         if (activeTopic && activeTopic.animated) {
-          commitSimulationParams();
+          if (hasPendingSimCommit || hadPending) {
+            commitSimulationParams();
+          }
+        } else if (hadPending) {
+          updateFormulaAndReadout();
         }
       });
 
@@ -817,7 +888,14 @@
 
         const parsed = parseNumericInput(normalized);
         if (Number.isFinite(parsed)) {
-          applyValue(Number(parsed.toPrecision(8)), "text");
+          const outOfStrictBounds =
+            (typeof s.strictMin === "number" && parsed < s.strictMin) ||
+            (typeof s.strictMax === "number" && parsed > s.strictMax);
+          if (outOfStrictBounds) {
+            textInput.classList.add("invalid");
+          } else {
+            applyValue(Number(parsed.toPrecision(8)), "text");
+          }
         } else {
           textInput.classList.add("invalid");
         }
@@ -917,7 +995,7 @@
     const multi = supportsMultiTabs(activeTopic) && paramTabs.length > 1;
     const entries = supportsMultiTabs(activeTopic)
       ? paramTabs
-      : [{ id: 1, params }];
+      : [{ id: 1, params: activeTopic.animated ? committedSimParams : params }];
     const activeLang = window.LabI18n ? window.LabI18n.getLanguage() : "en";
 
     const renderKey = [
@@ -962,20 +1040,72 @@
 
       canvasFormulaOverlay.appendChild(badge);
     });
+    updateCanvasHudAvoidRects();
+  }
+
+  function updateLiveValuesOnly() {
+    if (!activeTopic || isDraggingRangeSlider) return;
+    const liveParams = activeTopic.animated ? committedSimParams : params;
+    const nextLiveHTML = activeTopic.getLiveValuesHTML
+      ? activeTopic.getLiveValuesHTML(liveParams, simState)
+      : "";
+    if (nextLiveHTML !== lastLiveValuesHTML) {
+      lastLiveValuesHTML = nextLiveHTML;
+      liveValuesDisplay.innerHTML = nextLiveHTML;
+    }
   }
 
   function updateFormulaAndReadout() {
     if (!activeTopic) return;
     renderGenericFormula();
     renderMath(activeTopic.getFormulaLatex(params));
-    const nextLiveHTML = activeTopic.getLiveValuesHTML
-      ? activeTopic.getLiveValuesHTML(params, simState)
-      : "";
-    if (nextLiveHTML !== lastLiveValuesHTML) {
-      lastLiveValuesHTML = nextLiveHTML;
-      liveValuesDisplay.innerHTML = nextLiveHTML;
-    }
+    updateLiveValuesOnly();
     renderCanvasFormulas();
+  }
+
+  function endRangeSliderDrag() {
+    if (!isDraggingRangeSlider) return;
+    isDraggingRangeSlider = false;
+    const hadPending = hasPendingLiveDetailsUpdate;
+    hasPendingLiveDetailsUpdate = false;
+    if (activeTopic && activeTopic.animated) {
+      if (hasPendingSimCommit || hadPending) {
+        commitSimulationParams();
+      }
+    } else if (hadPending) {
+      updateFormulaAndReadout();
+    }
+  }
+
+  window.addEventListener("pointerup", endRangeSliderDrag);
+  window.addEventListener("pointercancel", endRangeSliderDrag);
+
+  function updateTransportUI() {
+    isPlaying = playbackStatus === "playing";
+    if (simPlayBtn) {
+      const active = playbackStatus === "playing";
+      simPlayBtn.classList.toggle("active", active);
+      simPlayBtn.setAttribute("aria-pressed", String(active));
+      const label = t("ui.play");
+      simPlayBtn.title = label;
+      simPlayBtn.setAttribute("aria-label", label);
+    }
+    if (simPauseBtn) {
+      const active = playbackStatus === "paused";
+      simPauseBtn.classList.toggle("active", active);
+      simPauseBtn.setAttribute("aria-pressed", String(active));
+      const label = t("ui.pause");
+      simPauseBtn.title = label;
+      simPauseBtn.setAttribute("aria-label", label);
+    }
+    if (simStopBtn) {
+      const active = playbackStatus === "stopped";
+      simStopBtn.classList.toggle("active", active);
+      simStopBtn.setAttribute("aria-pressed", String(active));
+      const label = t("ui.stop");
+      simStopBtn.title = label;
+      simStopBtn.setAttribute("aria-label", label);
+    }
   }
 
   function selectTopic(index) {
@@ -986,6 +1116,8 @@
     hoveredTabIndex = -1;
     hoveredLabelTabIndex = -1;
     hoverCurvePoint = null;
+    isDraggingRangeSlider = false;
+    hasPendingLiveDetailsUpdate = false;
 
     activeTopic = window.LAB_TOPICS[index];
     if (!activeTopic) return;
@@ -1024,8 +1156,8 @@
 
     simTransportControls.style.display = activeTopic.animated ? "flex" : "none";
     simTransportControls.style.gap = "8px";
-    isPlaying = true;
-    playPauseBtn.textContent = t("ui.pause");
+    playbackStatus = "playing";
+    updateTransportUI();
 
     lastLiveValuesHTML = "";
     simState = activeTopic.init ? activeTopic.init(committedSimParams) : {};
@@ -1043,21 +1175,98 @@
 
   const calcDrawerCtrl = calcModule.init();
 
-  playPauseBtn.addEventListener("click", () => {
-    isPlaying = !isPlaying;
-    playPauseBtn.textContent = isPlaying ? t("ui.pause") : t("ui.play");
-    requestRender();
+  function syncSimSpeedUI(fromTextInput) {
+    simSpeedPresetBtns.forEach(btn => {
+      const btnSpeed = Number(btn.dataset.speed);
+      const isActive = Math.abs(btnSpeed - simPlaybackSpeed) < 1e-4;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-pressed", String(isActive));
+    });
+    if (simSpeedInput && !fromTextInput) {
+      simSpeedInput.value = String(Number(simPlaybackSpeed.toPrecision(4)));
+    }
+    if (simSpeedCustomWrap) {
+      simSpeedCustomWrap.classList.remove("invalid");
+    }
+  }
+
+  function setSimPlaybackSpeed(rawVal, source) {
+    if (!Number.isFinite(rawVal)) return;
+    const clamped = Math.min(MAX_SIM_SPEED, Math.max(MIN_SIM_SPEED, Number(rawVal.toPrecision(4))));
+    simPlaybackSpeed = clamped;
+    syncSimSpeedUI(source === "text");
+  }
+
+  simSpeedPresetBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      const val = Number(btn.dataset.speed);
+      if (Number.isFinite(val)) {
+        setSimPlaybackSpeed(val, "preset");
+      }
+    });
   });
 
-  resetSimBtn.addEventListener("click", () => {
-    if (activeTopic && activeTopic.init) {
-      hasPendingSimCommit = false;
-      committedSimParams = { ...params };
-      simState = activeTopic.init(committedSimParams);
-      updateFormulaAndReadout();
+  if (simSpeedInput) {
+    simSpeedInput.addEventListener("input", () => {
+      const raw = simSpeedInput.value.trim();
+      const normalized = raw.replace(/,/g, ".");
+      if (normalized === "" || normalized === ".") {
+        if (simSpeedCustomWrap) simSpeedCustomWrap.classList.remove("invalid");
+        return;
+      }
+      const parsed = parseNumericInput(normalized);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        setSimPlaybackSpeed(parsed, "text");
+      } else if (simSpeedCustomWrap) {
+        simSpeedCustomWrap.classList.add("invalid");
+      }
+    });
+
+    simSpeedInput.addEventListener("blur", () => {
+      syncSimSpeedUI(false);
+    });
+
+    simSpeedInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        simSpeedInput.blur();
+      }
+    });
+  }
+
+  syncSimSpeedUI(false);
+
+  if (simPlayBtn) {
+    simPlayBtn.addEventListener("click", () => {
+      playbackStatus = "playing";
+      lastTimestamp = performance.now();
+      updateTransportUI();
       requestRender();
-    }
-  });
+    });
+  }
+
+  if (simPauseBtn) {
+    simPauseBtn.addEventListener("click", () => {
+      playbackStatus = "paused";
+      updateTransportUI();
+      requestRender();
+    });
+  }
+
+  if (simStopBtn) {
+    simStopBtn.addEventListener("click", () => {
+      if (activeTopic && activeTopic.init) {
+        playbackStatus = "stopped";
+        isDraggingRangeSlider = false;
+        hasPendingSimCommit = false;
+        hasPendingLiveDetailsUpdate = false;
+        committedSimParams = { ...params };
+        simState = activeTopic.init(committedSimParams);
+        updateTransportUI();
+        updateFormulaAndReadout();
+        requestRender();
+      }
+    });
+  }
 
   if (zoomInBtn) {
     zoomInBtn.addEventListener("click", () => zoomAt(canvasEngine.ZOOM_STEP_FACTOR));
@@ -1175,6 +1384,8 @@
         return;
       }
 
+      if (!supportsCurvePointEditing(activeTopic)) return;
+
       const hitIdx = findPointAtScreenPos(mx, my);
       if (hitIdx !== -1) {
         pointEditorCtrl.close();
@@ -1248,8 +1459,8 @@
       return;
     }
 
-    // LMB handles point dragging, label editing, and click-to-snap on active curve
-    if (e.button !== 0) return;
+    // LMB handles point dragging, label editing, and click-to-snap on active static curves
+    if (e.button !== 0 || !supportsCurvePointEditing(activeTopic)) return;
 
     const hitIdx = findPointAtScreenPos(mx, my);
     if (hitIdx !== -1) {
@@ -1373,6 +1584,16 @@
       return;
     }
 
+    if (!supportsCurvePointEditing(activeTopic)) {
+      if (hoveredTabIndex !== -1 || hoveredLabelTabIndex !== -1 || hoverCurvePoint) {
+        hoveredTabIndex = -1;
+        hoveredLabelTabIndex = -1;
+        hoverCurvePoint = null;
+        updateIdleCursor();
+      }
+      return;
+    }
+
     const nextHovered = findPointAtScreenPos(mx, my);
     const nextLabelHovered = nextHovered === -1 ? findLabelAtScreenPos(mx, my) : -1;
     let nextHoverCurve = null;
@@ -1471,17 +1692,20 @@
 
   function drawScene(dt, continuous) {
     if (!activeTopic) return;
-    const width = canvas.parentElement.clientWidth;
-    const height = canvas.parentElement.clientHeight;
+    const width = canvasLogicalWidth;
+    const height = canvasLogicalHeight;
 
     if (continuous && activeTopic.step) {
-      activeTopic.step(dt, committedSimParams, simState, width, height);
-      updateFormulaAndReadout();
+      activeTopic.step(dt * simPlaybackSpeed, committedSimParams, simState, width, height);
+      updateLiveValuesOnly();
     }
 
     ctx.clearRect(0, 0, width, height);
     pointHitTargets = {};
     canvasEngine.setPointHitTargetsMap(pointHitTargets);
+    if (typeof canvasEngine.clearPlacedLabels === "function") {
+      canvasEngine.clearPlacedLabels();
+    }
 
     if (
       supportsMultiTabs(activeTopic) &&
@@ -1546,9 +1770,14 @@
         pointEditorCtrl.position();
       }
     } else {
+      if (typeof activeTopic.renderBackground === "function") {
+        activeTopic.renderBackground(ctx, width, height, viewState);
+      }
       const simParams = activeTopic.animated ? committedSimParams : params;
       const readoutText = activeTopic.render(ctx, width, height, simParams, simState, {
-        previewParams: params
+        previewParams: params,
+        view: viewState,
+        playbackSpeed: simPlaybackSpeed
       });
       overlayReadout.textContent = readoutText || "";
     }
@@ -1556,7 +1785,8 @@
 
   function renderFrame(timestamp) {
     rafId = null;
-    const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05) || 0.016;
+    const rawDt = lastTimestamp > 0 ? (timestamp - lastTimestamp) / 1000 : 0.016;
+    const dt = Math.min(Math.max(rawDt, 0), 0.25);
     lastTimestamp = timestamp;
     const continuous = shouldAnimateContinuously();
 
@@ -1569,6 +1799,12 @@
       scheduleLoop();
     }
   }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      lastTimestamp = performance.now();
+    }
+  });
 
   // Theme Toggle (Light / Dark)
   function applyTheme(theme) {
@@ -1656,7 +1892,7 @@
       topicCategoryBadge.textContent = getTopicCategoryLabel(activeTopic);
       topicTitle.textContent = getTopicTitle(activeTopic);
       topicDescription.textContent = getTopicDescription(activeTopic);
-      playPauseBtn.textContent = isPlaying ? t("ui.pause") : t("ui.play");
+      updateTransportUI();
       renderParamTabs();
       renderParamControls();
       lastCanvasFormulaKey = "";

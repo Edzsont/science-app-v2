@@ -1,163 +1,387 @@
-window.registerTopic({
-  id: "lorentz-force",
-  categoryKey: "electromagnetism",
-  category: "Physics • Electromagnetism",
-  title: "Charged Particle in Electric & Magnetic Fields",
-  description: "Observe how a moving charged particle curves in a magnetic field (B) and accelerates in a vertical electric field (E).",
-  animated: true,
-  sliders: [
-    { id: "q", label: "Charge (q)", min: -2, max: 2, step: 0.5, default: 1, unit: "C" },
-    { id: "B", label: "Magnetic Field (B_z)", min: -2, max: 2, step: 0.1, default: 0.8, unit: "T" },
-    { id: "E", label: "Electric Field (E_y)", min: -40, max: 40, step: 5, default: 0, unit: "N/C" },
-    { id: "v0", label: "Initial Speed (v_x)", min: 40, max: 180, step: 10, default: 100, unit: "m/s" }
-  ],
-  init(p) {
-    return { x: 80, y: 0, vx: p.v0, vy: 0, initialized: false, trail: [] };
-  },
-  onParamChange(p, state) {
-    state.initialized = false;
-  },
-  getFormulaLatex(p) {
-    return String.raw`\vec{F} = q(\vec{E} + \vec{v} \times \vec{B})`;
-  },
-  getLiveValuesHTML(p, state) {
-    const speed = Math.hypot(state.vx || p.v0, state.vy || 0);
-    return `${window.t("physics.chargeVal", { q: p.q })}<br>` +
-           `${window.t("physics.particleSpeed", { v: speed.toFixed(1) })}`;
-  },
-  step(dt, p, state, width, height) {
-    if (!state.initialized) {
-      state.x = width * 0.25;
-      state.y = height * 0.5;
-      state.vx = p.v0;
-      state.vy = 0;
-      state.trail = [];
-      state.initialized = true;
-    }
+(function () {
+  const MASS = 1.0;
 
-    // Sub-step integration for smooth circular/cycloid paths
-    const subSteps = 8;
+  function normalizeParams(p) {
+    return {
+      x0: Number.isFinite(Number(p && p.x0)) ? Number(p.x0) : 0,
+      y0: Number.isFinite(Number(p && p.y0)) ? Number(p.y0) : 0,
+      q: Number.isFinite(Number(p && p.q)) ? Number(p.q) : 1,
+      B: Number.isFinite(Number(p && p.B)) ? Number(p.B) : 0.8,
+      E: Number.isFinite(Number(p && p.E)) ? Number(p.E) : 0,
+      v0: Number.isFinite(Number(p && p.v0)) ? Number(p.v0) : 8
+    };
+  }
+
+  function stepDynamics(state, params, dt) {
+    const subSteps = Math.max(8, Math.ceil(Math.abs(dt) * 480));
     const h = dt / subSteps;
-    const mass = 1.0;
-
     for (let i = 0; i < subSteps; i++) {
-      // F = q*(E + v x B), with B along +z: (v x B)_x = vy*B, (v x B)_y = -vx*B
-      const ax = (p.q * state.vy * p.B) / mass;
-      const ay = (p.q * (p.E - state.vx * p.B)) / mass;
-
+      // Right-handed coords (+x right, +y up, +z out of screen):
+      // F = q*(E_y j + (vx i + vy j) x B k) => ax = q*vy*B/m, ay = q*(E - vx*B)/m
+      const ax = (params.q * state.vy * params.B) / MASS;
+      const ay = (params.q * (params.E - state.vx * params.B)) / MASS;
       state.vx += ax * h;
       state.vy += ay * h;
       state.x += state.vx * h;
       state.y += state.vy * h;
     }
+  }
 
-    state.trail.push({ x: state.x, y: state.y });
-    if (state.trail.length > 260) state.trail.shift();
+  const horizonCache = new Map();
 
-    // Wrap around edges if particle leaves viewport
-    if (state.x < 0 || state.x > width || state.y < 0 || state.y > height) {
-      state.initialized = false;
+  function simulateHorizon(rawParams) {
+    const sp = normalizeParams(rawParams);
+    const cacheKey = `${sp.x0}|${sp.y0}|${sp.q}|${sp.B}|${sp.E}|${sp.v0}`;
+    if (horizonCache.has(cacheKey)) {
+      return horizonCache.get(cacheKey);
     }
-  },
-  render(ctx, width, height, p, state, options) {
-    const previewParams = (options && options.previewParams) || p;
-    const themeColors = window.getLabThemeColors
-      ? window.getLabThemeColors()
-      : { fieldStroke: "rgba(148, 163, 184, 0.25)", fieldFill: "rgba(148, 163, 184, 0.35)" };
 
-    // Draw Magnetic Field symbols (dots for +B out of screen, crosses for -B into screen)
-    ctx.strokeStyle = themeColors.fieldStroke;
-    ctx.fillStyle = themeColors.fieldFill;
-    const spacing = 48;
-    for (let gx = spacing / 2; gx < width; gx += spacing) {
-      for (let gy = spacing / 2; gy < height; gy += spacing) {
-        if (p.B > 0.05) {
-          ctx.beginPath();
-          ctx.arc(gx, gy, 2, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (p.B < -0.05) {
-          ctx.beginPath();
-          ctx.moveTo(gx - 3, gy - 3); ctx.lineTo(gx + 3, gy + 3);
-          ctx.moveTo(gx + 3, gy - 3); ctx.lineTo(gx - 3, gy + 3);
-          ctx.stroke();
-        }
+    const qb = Math.abs(sp.q * sp.B);
+    const isCircular = qb > 0.05 && Math.abs(sp.E) < 1e-4;
+    const isZeroForce = qb <= 0.05 && Math.abs(sp.q * sp.E) < 1e-4;
+
+    const period = qb > 0.05 ? (2 * Math.PI * MASS) / qb : 0;
+    const maxT = isCircular
+      ? Math.min(24, period)
+      : isZeroForce
+        ? 4.0
+        : qb > 0.05
+          ? Math.min(14, Math.max(5, period * 1.75))
+          : 5.5;
+    const maxDist = isCircular ? Infinity : 55;
+
+    const sim = { x: sp.x0, y: sp.y0, vx: sp.v0, vy: 0 };
+    const points = [{ x: sim.x, y: sim.y }];
+    let minX = sim.x;
+    let maxX = sim.x;
+    let minY = sim.y;
+    let maxY = sim.y;
+    let maxDispPt = { x: sim.x, y: sim.y, dist: 0 };
+
+    const dt = 1 / 60;
+    let elapsed = 0;
+    const maxSteps = Math.ceil(maxT / dt);
+
+    for (let step = 0; step < maxSteps; step++) {
+      const stepDt = Math.min(dt, maxT - elapsed);
+      if (stepDt <= 0) break;
+      stepDynamics(sim, sp, stepDt);
+      elapsed += stepDt;
+      points.push({ x: sim.x, y: sim.y });
+
+      if (sim.x < minX) minX = sim.x;
+      if (sim.x > maxX) maxX = sim.x;
+      if (sim.y < minY) minY = sim.y;
+      if (sim.y > maxY) maxY = sim.y;
+
+      const d = Math.hypot(sim.x - sp.x0, sim.y - sp.y0);
+      if (d > maxDispPt.dist) {
+        maxDispPt = { x: sim.x, y: sim.y, dist: d };
+      }
+      if (elapsed >= 1.2 && d >= maxDist) {
+        break;
       }
     }
 
-    const plotColor = previewParams.plotColor || p.plotColor || "#38bdf8";
+    const rc = qb > 0.05 ? (MASS * sp.v0) / qb : null;
+    const signedCenterOffset = qb > 0.05 ? -(MASS * sp.v0) / (sp.q * sp.B) : 0;
+    const center = isCircular ? { x: sp.x0, y: sp.y0 + signedCenterOffset } : null;
 
-    function drawPredictedPath(simP, dash, alpha) {
-      let sx = width * 0.25;
-      let sy = height * 0.5;
-      let svx = simP.v0;
-      let svy = 0;
-      const h = (1 / 60) / 8;
-      const mass = 1.0;
+    if (center && rc !== null) {
+      maxDispPt = {
+        x: sp.x0,
+        y: sp.y0 + 2 * signedCenterOffset,
+        dist: 2 * rc
+      };
+      minX = Math.min(minX, center.x - 1, maxDispPt.x);
+      maxX = Math.max(maxX, center.x + 1, maxDispPt.x);
+      minY = Math.min(minY, center.y - 1, maxDispPt.y);
+      maxY = Math.max(maxY, center.y + 1, maxDispPt.y);
+    }
+
+    const result = {
+      params: sp,
+      points,
+      duration: elapsed,
+      isCircular,
+      rc,
+      center,
+      maxDispPt,
+      bounds: {
+        minX: Math.min(minX, 0) - 2,
+        maxX: Math.max(maxX, 0) + 2,
+        minY: Math.min(minY, 0) - 2,
+        maxY: Math.max(maxY, 0) + 2
+      }
+    };
+    if (horizonCache.size >= 8) {
+      const oldestKey = horizonCache.keys().next().value;
+      if (oldestKey !== undefined) horizonCache.delete(oldestKey);
+    }
+    horizonCache.set(cacheKey, result);
+    return result;
+  }
+
+  window.registerTopic({
+    id: "lorentz-force",
+    categoryKey: "electromagnetism",
+    category: "Physics • Electromagnetism",
+    title: "Charged Particle in Electric & Magnetic Fields",
+    description: "Observe how a charged particle starting at (x₀; y₀) curves in a magnetic field (B) and accelerates in a vertical electric field (E).",
+    animated: true,
+    sliders: [
+      { id: "x0", label: "Initial Position (x₀)", min: -20, max: 20, step: 1, default: 0, unit: "m" },
+      { id: "y0", label: "Initial Position (y₀)", min: -20, max: 20, step: 1, default: 0, unit: "m" },
+      { id: "q", label: "Charge (q)", min: -2, max: 2, step: 0.5, default: 1, unit: "C" },
+      { id: "B", label: "Magnetic Field (B_z)", min: -2, max: 2, step: 0.1, default: 0.8, unit: "T" },
+      { id: "E", label: "Electric Field (E_y)", min: -10, max: 10, step: 0.5, default: 0, unit: "N/C" },
+      { id: "v0", label: "Initial Speed (v_x)", min: 2, max: 24, step: 1, default: 8, unit: "m/s" }
+    ],
+    init(p) {
+      const sp = normalizeParams(p);
+      return {
+        x: sp.x0,
+        y: sp.y0,
+        vx: sp.v0,
+        vy: 0,
+        t: 0,
+        trail: [{ x: sp.x0, y: sp.y0 }]
+      };
+    },
+    onParamChange(p, state) {
+      const sp = normalizeParams(p);
+      state.x = sp.x0;
+      state.y = sp.y0;
+      state.vx = sp.v0;
+      state.vy = 0;
+      state.t = 0;
+      state.trail = [{ x: sp.x0, y: sp.y0 }];
+    },
+    getDefaultView(width, height, p) {
+      const horizon = simulateHorizon(p);
+      return window.LabCore.canvas.computeAutoFramedView(width, height, horizon.bounds, {
+        padLeft: 74,
+        padRight: 84,
+        padTop: 74,
+        padBottom: 56,
+        minSpan: 10
+      });
+    },
+    getFormulaLatex() {
+      return [
+        String.raw`\vec{F} = q(\vec{E} + \vec{v} \times \vec{B})`,
+        String.raw`m = 1\text{ kg}`
+      ].join("\n");
+    },
+    getLiveValuesHTML(p, state) {
+      const sp = normalizeParams(p);
+      const vx = state && Number.isFinite(state.vx) ? state.vx : sp.v0;
+      const vy = state && Number.isFinite(state.vy) ? state.vy : 0;
+      const speed = Math.hypot(vx, vy);
+      const qb = Math.abs(sp.q * sp.B);
+      let html = `${window.t("physics.chargeVal", { q: sp.q })}<br>` +
+                 `${window.t("physics.particleSpeed", { v: speed.toFixed(2) })}`;
+      if (qb > 0.05) {
+        const rc = (MASS * sp.v0) / qb;
+        html += `<br>${window.t("physics.cyclotronRadiusSummary", { val: rc.toFixed(2) })}`;
+      }
+      return html;
+    },
+    step(dt, p, state) {
+      const sp = normalizeParams(p);
+      const horizon = simulateHorizon(sp);
+
+      state.t += dt;
+      if (state.t > horizon.duration && horizon.duration > 0) {
+        state.x = sp.x0;
+        state.y = sp.y0;
+        state.vx = sp.v0;
+        state.vy = 0;
+        state.t = 0;
+        state.trail = [{ x: sp.x0, y: sp.y0 }];
+        return;
+      }
+
+      stepDynamics(state, sp, dt);
+      state.trail.push({ x: state.x, y: state.y });
+      if (state.trail.length > 600) state.trail.shift();
+    },
+    renderBackground(ctx, width, height, view) {
+      window.renderCoordinateGrid(ctx, width, height, view);
+    },
+    render(ctx, width, height, p, state, options) {
+      const canvasEngine = window.LabCore.canvas;
+      const sp = normalizeParams(p);
+      const previewParams = normalizeParams((options && options.previewParams) || sp);
+      const rawPreview = (options && options.previewParams) || p;
+      const view = (options && options.view) || { zoom: 1, offsetX: 0, offsetY: 0 };
+      const { scale, cx, cy } = canvasEngine.getCoordinateMetrics(width, height, view);
+
+      const themeColors = window.getLabThemeColors
+        ? window.getLabThemeColors()
+        : {
+            fieldStroke: "rgba(148, 163, 184, 0.25)",
+            fieldFill: "rgba(148, 163, 184, 0.35)",
+            accentPoint: "#34d399"
+          };
+
+      // Draw Magnetic Field B_z symbols (+B out of screen = dots, -B into screen = crosses)
+      ctx.save();
+      ctx.strokeStyle = themeColors.fieldStroke;
+      ctx.fillStyle = themeColors.fieldFill;
+      const spacing = 54;
+      for (let gx = spacing / 2; gx < width; gx += spacing) {
+        for (let gy = spacing / 2; gy < height; gy += spacing) {
+          if (sp.B > 0.05) {
+            ctx.beginPath();
+            ctx.arc(gx, gy, 2, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (sp.B < -0.05) {
+            ctx.beginPath();
+            ctx.moveTo(gx - 3, gy - 3);
+            ctx.lineTo(gx + 3, gy + 3);
+            ctx.moveTo(gx + 3, gy - 3);
+            ctx.lineTo(gx - 3, gy + 3);
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+
+      const plotColor = (rawPreview && rawPreview.plotColor) || (p && p.plotColor) || "#38bdf8";
+
+      function drawPredictedPath(horizon, dash, alpha) {
+        if (!horizon.points || horizon.points.length < 2) return;
+        ctx.save();
+        ctx.strokeStyle = plotColor;
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = 2;
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        horizon.points.forEach((pt, idx) => {
+          const px = cx + pt.x * scale;
+          const py = cy - pt.y * scale;
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const committedHorizon = simulateHorizon(sp);
+      drawPredictedPath(committedHorizon, [7, 6], 0.38);
+
+      const hasPreviewDiff =
+        Math.abs(previewParams.x0 - sp.x0) > 1e-6 ||
+        Math.abs(previewParams.y0 - sp.y0) > 1e-6 ||
+        Math.abs(previewParams.q - sp.q) > 1e-6 ||
+        Math.abs(previewParams.B - sp.B) > 1e-6 ||
+        Math.abs(previewParams.E - sp.E) > 1e-6 ||
+        Math.abs(previewParams.v0 - sp.v0) > 1e-6;
+      if (hasPreviewDiff) {
+        drawPredictedPath(simulateHorizon(previewParams), [3, 5], 0.28);
+      }
+
+      // Key Markers: Initial Position, Cyclotron Radius/Center or Max Displacement
+      canvasEngine.renderKeyMarker(ctx, width, height, {
+        x: sp.x0,
+        y: sp.y0,
+        color: themeColors.accentPoint,
+        view,
+        label: window.t("physics.startMarker", {
+          x: window.formatLabFixed(sp.x0, 1),
+          y: window.formatLabFixed(sp.y0, 1)
+        }),
+        align: "right",
+        valign: committedHorizon.center && committedHorizon.center.y < sp.y0 ? "above" : "below"
+      });
+
+      if (committedHorizon.isCircular && committedHorizon.center && committedHorizon.rc !== null) {
+        const cPt = committedHorizon.center;
+        canvasEngine.renderKeyMarker(ctx, width, height, {
+          x: cPt.x,
+          y: cPt.y,
+          color: themeColors.accentPoint,
+          view,
+          radius: 3.6,
+          guideTo: { x: sp.x0, y: sp.y0 },
+          label: `${window.t("physics.cyclotronCenterMarker", {
+            x: window.formatLabFixed(cPt.x, 1),
+            y: window.formatLabFixed(cPt.y, 1)
+          })} · ${window.t("physics.cyclotronRadiusMarker", {
+            val: window.formatLabFixed(committedHorizon.rc, 2)
+          })}`,
+          align: "right",
+          valign: "middle"
+        });
+      }
+
+      if (committedHorizon.maxDispPt && committedHorizon.maxDispPt.dist > 0.05) {
+        const md = committedHorizon.maxDispPt;
+        canvasEngine.renderKeyMarker(ctx, width, height, {
+          x: md.x,
+          y: md.y,
+          color: themeColors.accentPoint,
+          view,
+          guideTo: committedHorizon.isCircular ? null : { x: sp.x0, y: sp.y0 },
+          label: window.t("physics.maxDispMarker", {
+            val: window.formatLabFixed(md.dist, 2)
+          }),
+          align: "center",
+          valign: md.y >= sp.y0 ? "above" : "below"
+        });
+      }
+
+      // Solid Motion Trail
+      if (state.trail && state.trail.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = plotColor;
+        ctx.globalAlpha = 0.8;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        state.trail.forEach((pt, idx) => {
+          const px = cx + pt.x * scale;
+          const py = cy - pt.y * scale;
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Moving Charged Particle
+      const curX = Number.isFinite(state.x) ? state.x : sp.x0;
+      const curY = Number.isFinite(state.y) ? state.y : sp.y0;
+      const drawPx = cx + curX * scale;
+      const drawPy = cy - curY * scale;
 
       ctx.save();
-      ctx.strokeStyle = plotColor;
-      ctx.globalAlpha = alpha;
-      ctx.lineWidth = 2;
-      ctx.setLineDash(dash);
+      ctx.fillStyle = themeColors.isLight ? "#ffffff" : "#0b1120";
       ctx.beginPath();
-      ctx.moveTo(sx, sy);
+      ctx.arc(drawPx, drawPy, 10, 0, Math.PI * 2);
+      ctx.fill();
 
-      for (let frame = 0; frame < 260; frame++) {
-        for (let i = 0; i < 8; i++) {
-          const ax = (simP.q * svy * simP.B) / mass;
-          const ay = (simP.q * (simP.E - svx * simP.B)) / mass;
-          svx += ax * h;
-          svy += ay * h;
-          sx += svx * h;
-          sy += svy * h;
-        }
-        ctx.lineTo(sx, sy);
-        if (sx < 0 || sx > width || sy < 0 || sy > height) {
-          break;
-        }
-      }
-      ctx.stroke();
+      ctx.fillStyle = plotColor;
+      ctx.beginPath();
+      ctx.arc(drawPx, drawPy, 7.5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
-    }
 
-    // Current trajectory dashed line is always visible
-    drawPredictedPath(p, [7, 6], 0.38);
-
-    // Add distinct lighter dashed preview line while sliders differ from committed state
-    const hasPreviewDiff =
-      Math.abs(previewParams.q - p.q) > 1e-6 ||
-      Math.abs(previewParams.B - p.B) > 1e-6 ||
-      Math.abs(previewParams.E - p.E) > 1e-6 ||
-      Math.abs(previewParams.v0 - p.v0) > 1e-6;
-    if (hasPreviewDiff) {
-      drawPredictedPath(previewParams, [3, 5], 0.28);
-    }
-
-    // Draw Trail
-    if (state.trail.length > 1) {
-      ctx.strokeStyle = plotColor;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      state.trail.forEach((pt, idx) => {
-        if (idx === 0) ctx.moveTo(pt.x, pt.y);
-        else ctx.lineTo(pt.x, pt.y);
+      // Live Coordinate Badge on Moving Particle
+      canvasEngine.renderMovingObjectLabel(ctx, width, height, {
+        x: curX,
+        y: curY,
+        color: plotColor,
+        view,
+        unit: "m"
       });
-      ctx.stroke();
+
+      return window.t("physics.lorentzOverlay", {
+        x: window.formatLabFixed(curX, 1),
+        y: window.formatLabFixed(curY, 1),
+        B: previewParams.B,
+        E: previewParams.E
+      });
     }
-
-    // Draw Particle (center at spawn when reset/uninitialized while paused)
-    const drawX = state.initialized ? state.x : width * 0.25;
-    const drawY = state.initialized ? state.y : height * 0.5;
-    ctx.fillStyle = plotColor;
-    ctx.beginPath();
-    ctx.arc(drawX, drawY, 8, 0, Math.PI * 2);
-    ctx.fill();
-
-    return window.t("physics.lorentzOverlay", {
-      x: Math.round(drawX),
-      y: Math.round(drawY),
-      B: previewParams.B,
-      E: previewParams.E
-    });
-  }
-});
+  });
+})();

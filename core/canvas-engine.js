@@ -190,9 +190,177 @@
   }
 
   let activeHitTargets = {};
+  let placedLabelBoxes = [];
+  let placedAnchorCircles = [];
+  let hudAvoidRects = [];
 
   function setPointHitTargetsMap(mapObj) {
     activeHitTargets = mapObj || {};
+  }
+
+  function clearPlacedLabels() {
+    placedLabelBoxes = [];
+    placedAnchorCircles = [];
+  }
+
+  function setHudAvoidRects(rects) {
+    hudAvoidRects = Array.isArray(rects) ? rects : [];
+  }
+
+  function rectIntersectionArea(a, b, pad) {
+    const p = pad || 0;
+    const x1 = Math.max(a.x - p, b.x);
+    const y1 = Math.max(a.y - p, b.y);
+    const x2 = Math.min(a.x + a.w + p, b.x + b.w);
+    const y2 = Math.min(a.y + a.h + p, b.y + b.h);
+    if (x2 <= x1 || y2 <= y1) return 0;
+    return (x2 - x1) * (y2 - y1);
+  }
+
+  function circleRectOverlapScore(cx, cy, r, rect) {
+    const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+    const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    const dist = Math.hypot(dx, dy);
+    if (dist >= r) return 0;
+    const pen = r - dist;
+    return 1500 + pen * pen * 200;
+  }
+
+  function computeSlotPos(px, py, boxW, boxH, align, valign, gap) {
+    let lx;
+    if (align === "left") lx = px - boxW - gap;
+    else if (align === "center") lx = px - boxW / 2;
+    else lx = px + gap;
+
+    let ly;
+    if (valign === "below") ly = py + gap;
+    else if (valign === "middle") ly = py - boxH / 2;
+    else ly = py - boxH - gap;
+
+    return { lx, ly };
+  }
+
+  function placeNonOverlappingLabelBox(width, height, px, py, boxW, boxH, options) {
+    const opts = options || {};
+    const anchorR = (opts.anchorRadius !== undefined ? opts.anchorRadius : 6) + 3;
+    placedAnchorCircles.push({ px, py, r: anchorR });
+
+    const prefAlign = opts.align || "right";
+    const prefValign = opts.valign || "above";
+    const gap1 = anchorR + 6;
+    const gap2 = gap1 + boxH + 8;
+    const gap3 = gap2 + boxH + 10;
+
+    const dirList = [
+      [prefAlign, prefValign],
+      ["right", "above"],
+      ["right", "below"],
+      ["left", "above"],
+      ["left", "below"],
+      ["center", "above"],
+      ["center", "below"],
+      ["right", "middle"],
+      ["left", "middle"]
+    ];
+
+    const seenDirs = new Set();
+    const uniqueDirs = [];
+    dirList.forEach(([a, v]) => {
+      const key = `${a}:${v}`;
+      if (!seenDirs.has(key)) {
+        seenDirs.add(key);
+        uniqueDirs.push([a, v]);
+      }
+    });
+
+    const candidates = [];
+    [gap1, gap2, gap3].forEach((gap, ringIdx) => {
+      uniqueDirs.forEach(([a, v], dirIdx) => {
+        const pos = computeSlotPos(px, py, boxW, boxH, a, v, gap);
+        candidates.push({
+          rawLx: pos.lx,
+          rawLy: pos.ly,
+          prefPenalty: ringIdx * 4 + dirIdx * 0.15
+        });
+      });
+    });
+
+    // Extra side/vertical slide offsets for tightly clustered points
+    const slideX = boxW * 0.65 + gap1;
+    const slideY = boxH + 12;
+    [
+      { rawLx: px + slideX, rawLy: py - boxH - gap1, prefPenalty: 18 },
+      { rawLx: px - boxW - slideX, rawLy: py - boxH - gap1, prefPenalty: 18.2 },
+      { rawLx: px + slideX, rawLy: py + gap1, prefPenalty: 18.4 },
+      { rawLx: px - boxW - slideX, rawLy: py + gap1, prefPenalty: 18.6 },
+      { rawLx: px - boxW / 2, rawLy: py - boxH - gap1 - slideY * 2, prefPenalty: 20 },
+      { rawLx: px - boxW / 2, rawLy: py + gap1 + slideY * 2, prefPenalty: 20.2 }
+    ].forEach(c => candidates.push(c));
+
+    let best = null;
+    const minX = 6;
+    const maxX = Math.max(6, width - boxW - 6);
+    const minY = 6;
+    const maxY = Math.max(6, height - boxH - 6);
+
+    for (let i = 0; i < candidates.length; i++) {
+      const c = candidates[i];
+      const lx = Math.max(minX, Math.min(maxX, c.rawLx));
+      const ly = Math.max(minY, Math.min(maxY, c.rawLy));
+      const candRect = { x: lx, y: ly, w: boxW, h: boxH };
+
+      let score = c.prefPenalty;
+
+      for (let j = 0; j < placedLabelBoxes.length; j++) {
+        const area = rectIntersectionArea(candRect, placedLabelBoxes[j], 5);
+        if (area > 0) {
+          score += 10000 + area * 120;
+        }
+      }
+
+      for (let k = 0; k < placedAnchorCircles.length; k++) {
+        const anc = placedAnchorCircles[k];
+        score += circleRectOverlapScore(anc.px, anc.py, anc.r, candRect);
+      }
+
+      for (let h = 0; h < hudAvoidRects.length; h++) {
+        const area = rectIntersectionArea(candRect, hudAvoidRects[h], 4);
+        if (area > 0) {
+          score += 450 + area * 20;
+        }
+      }
+
+      const centerDist = Math.hypot((lx + boxW / 2) - px, (ly + boxH / 2) - py);
+      score += centerDist * 0.04;
+
+      if (!best || score < best.score) {
+        best = { lx, ly, score };
+        if (score < 5) break;
+      }
+    }
+
+    const finalBox = {
+      lx: best ? best.lx : Math.max(minX, Math.min(maxX, px + gap1)),
+      ly: best ? best.ly : Math.max(minY, Math.min(maxY, py - boxH - gap1))
+    };
+
+    if (!opts.skipRegisterLabel) {
+      placedLabelBoxes.push({
+        x: finalBox.lx,
+        y: finalBox.ly,
+        w: boxW,
+        h: boxH
+      });
+    }
+
+    const nearestX = Math.max(finalBox.lx, Math.min(px, finalBox.lx + boxW));
+    const nearestY = Math.max(finalBox.ly, Math.min(py, finalBox.ly + boxH));
+    finalBox.nearestX = nearestX;
+    finalBox.nearestY = nearestY;
+    finalBox.leaderGap = Math.hypot(nearestX - px, nearestY - py);
+    return finalBox;
   }
 
   function renderCurvePoint(ctx, width, height, opts) {
@@ -242,23 +410,32 @@
     const boxW = textWidth + padX * 2;
     const boxH = 22;
 
-    let lx = px + 12;
-    if (lx + boxW > width - 6) {
-      lx = px - boxW - 12;
-    }
-    lx = Math.max(6, Math.min(width - boxW - 6, lx));
-
-    let ly = py - boxH - 10;
-    if (ly < 6) {
-      ly = py + 12;
-    }
-    ly = Math.max(6, Math.min(height - boxH - 6, ly));
+    const placed = placeNonOverlappingLabelBox(width, height, px, py, boxW, boxH, {
+      align: "right",
+      valign: "above",
+      anchorRadius: radius + 2.5,
+      skipRegisterLabel: Boolean(opts.hideLabel)
+    });
+    const lx = placed.lx;
+    const ly = placed.ly;
 
     if (opts.tabIndex !== undefined && opts.tabIndex !== null) {
       activeHitTargets[opts.tabIndex] = { px, py, radius, lx, ly, boxW, boxH };
     }
 
     if (!opts.hideLabel) {
+      if (placed.leaderGap > radius + 14) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(placed.nearestX, placed.nearestY);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       drawRoundedRectPath(ctx, lx, ly, boxW, boxH, 6);
       ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.94)" : "rgba(15, 23, 42, 0.92)";
       ctx.fill();
@@ -309,17 +486,25 @@
     const boxW = textWidth + padX * 2;
     const boxH = 19;
 
-    let lx = px + 10;
-    if (lx + boxW > width - 6) {
-      lx = px - boxW - 10;
-    }
-    lx = Math.max(6, Math.min(width - boxW - 6, lx));
+    const placed = placeNonOverlappingLabelBox(width, height, px, py, boxW, boxH, {
+      align: "right",
+      valign: "above",
+      anchorRadius: 5.5
+    });
+    const lx = placed.lx;
+    const ly = placed.ly;
 
-    let ly = py - boxH - 8;
-    if (ly < 6) {
-      ly = py + 10;
+    if (placed.leaderGap > 18) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(placed.nearestX, placed.nearestY);
+      ctx.stroke();
+      ctx.restore();
     }
-    ly = Math.max(6, Math.min(height - boxH - 6, ly));
 
     drawRoundedRectPath(ctx, lx, ly, boxW, boxH, 5);
     ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.9)" : "rgba(15, 23, 42, 0.88)";
@@ -520,6 +705,186 @@
     return Math.max(0.25, Math.min(1.5, (0.18 * Math.max(scale, 1)) / Math.max(Math.abs(omega), 1e-6)));
   }
 
+  function computeAutoFramedView(width, height, bounds, options) {
+    if (!bounds || width <= 0 || height <= 0) {
+      return { zoom: 1, offsetX: 0, offsetY: 0 };
+    }
+    const opts = options || {};
+    const padLeft = opts.padLeft !== undefined ? opts.padLeft : 68;
+    const padRight = opts.padRight !== undefined ? opts.padRight : 76;
+    const padTop = opts.padTop !== undefined ? opts.padTop : 74;
+    const padBottom = opts.padBottom !== undefined ? opts.padBottom : 56;
+
+    const usableW = Math.max(80, width - padLeft - padRight);
+    const usableH = Math.max(80, height - padTop - padBottom);
+    const spanX = Math.max(opts.minSpan || 4, bounds.maxX - bounds.minX);
+    const spanY = Math.max(opts.minSpan || 4, bounds.maxY - bounds.minY);
+
+    const targetScale = Math.min(usableW / spanX, usableH / spanY);
+    const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, targetScale / BASE_SCALE));
+    const actualScale = BASE_SCALE * zoom;
+
+    const boxCenterX = (bounds.minX + bounds.maxX) / 2;
+    const boxCenterY = (bounds.minY + bounds.maxY) / 2;
+    const targetScreenCx = padLeft + usableW / 2;
+    const targetScreenCy = padTop + usableH / 2;
+
+    const cx = targetScreenCx - boxCenterX * actualScale;
+    const cy = targetScreenCy + boxCenterY * actualScale;
+
+    return {
+      zoom,
+      offsetX: clampOffset(cx - width / 2),
+      offsetY: clampOffset(cy - height / 2)
+    };
+  }
+
+  function renderKeyMarker(ctx, width, height, opts) {
+    if (!opts || !Number.isFinite(opts.x) || !Number.isFinite(opts.y)) return;
+    const view = opts.view;
+    const { scale, cx, cy } = getCoordinateMetrics(width, height, view);
+    const px = cx + opts.x * scale;
+    const py = cy - opts.y * scale;
+
+    if (px < -40 || px > width + 40 || py < -40 || py > height + 40) return;
+
+    const isLight =
+      typeof document !== "undefined" &&
+      document.documentElement.dataset.theme === "light";
+    const color = opts.color || DEFAULT_PLOT_COLOR;
+    const radius = opts.radius || 4.2;
+
+    ctx.save();
+
+    if (opts.guideTo && Number.isFinite(opts.guideTo.x) && Number.isFinite(opts.guideTo.y)) {
+      const gx = cx + opts.guideTo.x * scale;
+      const gy = cy - opts.guideTo.y * scale;
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(gx, gy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.globalAlpha = opts.alpha !== undefined ? opts.alpha : 0.92;
+    ctx.fillStyle = isLight ? "#ffffff" : "#0b1120";
+    ctx.beginPath();
+    ctx.arc(px, py, radius + 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(px, py, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (opts.label) {
+      ctx.font = "600 11px monospace";
+      const textWidth = ctx.measureText(opts.label).width;
+      const padX = 6;
+      const boxW = textWidth + padX * 2;
+      const boxH = 19;
+
+      const placed = placeNonOverlappingLabelBox(width, height, px, py, boxW, boxH, {
+        align: opts.align || "right",
+        valign: opts.valign || "above",
+        anchorRadius: radius + 2
+      });
+      const lx = placed.lx;
+      const ly = placed.ly;
+
+      if (placed.leaderGap > radius + 14) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.36;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(placed.nearestX, placed.nearestY);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      drawRoundedRectPath(ctx, lx, ly, boxW, boxH, 5);
+      ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.9)" : "rgba(15, 23, 42, 0.88)";
+      ctx.globalAlpha = 0.95;
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.65;
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.96;
+      ctx.fillStyle = isLight ? "#0f172a" : "#e2e8f0";
+      ctx.textBaseline = "middle";
+      ctx.fillText(opts.label, lx + padX, ly + boxH / 2 + 0.5);
+    } else {
+      placedAnchorCircles.push({ px, py, r: radius + 4 });
+    }
+
+    ctx.restore();
+  }
+
+  function renderMovingObjectLabel(ctx, width, height, opts) {
+    if (!opts || !Number.isFinite(opts.x) || !Number.isFinite(opts.y)) return;
+    const view = opts.view;
+    const zoom = view && Number.isFinite(view.zoom) ? view.zoom : 1;
+    const { scale, cx, cy } = getCoordinateMetrics(width, height, view);
+    const px = cx + opts.x * scale;
+    const py = cy - opts.y * scale;
+
+    if (px < -40 || px > width + 40 || py < -40 || py > height + 40) return;
+
+    const isLight =
+      typeof document !== "undefined" &&
+      document.documentElement.dataset.theme === "light";
+    const color = opts.color || DEFAULT_PLOT_COLOR;
+    const unitSuffix = opts.unit ? ` ${opts.unit}` : "";
+    const labelText = `(${formatPointNumber(opts.x, zoom)}${unitSuffix}; ${formatPointNumber(opts.y, zoom)}${unitSuffix})`;
+
+    ctx.save();
+    ctx.font = "600 12px monospace";
+    const textWidth = ctx.measureText(labelText).width;
+    const padX = 8;
+    const boxW = textWidth + padX * 2;
+    const boxH = 22;
+
+    const placed = placeNonOverlappingLabelBox(width, height, px, py, boxW, boxH, {
+      align: "right",
+      valign: "above",
+      anchorRadius: opts.anchorRadius || 10
+    });
+    const lx = placed.lx;
+    const ly = placed.ly;
+
+    if (placed.leaderGap > 18) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.4;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(placed.nearestX, placed.nearestY);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    drawRoundedRectPath(ctx, lx, ly, boxW, boxH, 6);
+    ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.94)" : "rgba(15, 23, 42, 0.92)";
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.fillStyle = isLight ? "#0f172a" : "#f1f5f9";
+    ctx.textBaseline = "middle";
+    ctx.fillText(labelText, lx + padX, ly + boxH / 2 + 0.5);
+    ctx.restore();
+  }
+
   window.getCoordinateMetrics = getCoordinateMetrics;
   window.renderCoordinateGrid = renderCoordinateGrid;
   window.renderAsymptotes = renderAsymptotes;
@@ -534,13 +899,20 @@
     MAX_SAFE_VIEW_OFFSET,
     clampOffset,
     getCoordinateMetrics,
+    computeAutoFramedView,
     renderCoordinateGrid,
     renderAsymptotes,
     renderCurvePoint,
     renderHoverCurvePoint,
+    renderKeyMarker,
+    renderMovingObjectLabel,
     findClosestCurvePoint,
     projectDragToCurve,
     setPointHitTargetsMap,
+    clearPlacedLabels,
+    setHudAvoidRects,
+    placeNonOverlappingLabelBox,
+    getPlacedLabels: () => placedLabelBoxes.slice(),
     getWavePixelStep
   };
 })();

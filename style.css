@@ -296,7 +296,147 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-bottom: 6px;
+}
+
+.stage-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sim-transport-group {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.sim-transport-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 26px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s;
+}
+
+.sim-transport-btn:hover:not(.active) {
+  color: var(--text);
+  background: var(--surface-alt);
+}
+
+.sim-transport-btn.active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.sim-transport-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.sim-transport-icon {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.sim-speed-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sim-speed-presets {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.sim-speed-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-family: monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s, color 0.14s;
+}
+
+.sim-speed-btn:hover:not(.active) {
+  color: var(--text);
+}
+
+.sim-speed-btn.active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.sim-speed-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.sim-speed-custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px 7px 2px 4px;
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+
+.sim-speed-custom:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-soft);
+}
+
+.sim-speed-custom.invalid {
+  border-color: var(--danger);
+}
+
+.sim-speed-input {
+  width: 44px;
+  background: transparent;
+  border: none;
+  color: var(--primary);
+  font-family: monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: right;
+  padding: 3px 2px;
+  outline: none;
+}
+
+.sim-speed-unit {
+  font-family: monospace;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  user-select: none;
 }
 
 .badge {
@@ -336,10 +476,21 @@ body {
   touch-action: none;
 }
 
-.overlay-readout {
+.canvas-hud-top {
   position: absolute;
   top: 12px;
   left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.overlay-readout {
   background: var(--overlay-bg);
   border: 1px solid var(--border);
   padding: 8px 12px;
@@ -348,21 +499,19 @@ body {
   font-family: monospace;
   font-variant-numeric: tabular-nums;
   color: var(--primary);
+  max-width: 100%;
   pointer-events: none;
-  z-index: 4;
+  flex-shrink: 0;
 }
 
 .canvas-formula-overlay {
-  position: absolute;
-  top: 12px;
-  right: 12px;
+  margin-left: auto;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
-  max-width: calc(100% - 24px);
+  max-width: 100%;
   pointer-events: none;
-  z-index: 5;
 }
 
 .canvas-formula-badge {
@@ -377,7 +526,7 @@ body {
   font-size: 0.84rem;
   backdrop-filter: blur(6px);
   max-width: 100%;
-  overflow-x: auto;
+  overflow: hidden;
   pointer-events: auto;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
@@ -410,8 +559,15 @@ body {
 }
 
 .canvas-formula-math {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
   font-size: 0.86rem;
-  white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .canvas-zoom-controls {
@@ -535,14 +691,18 @@ body {
 }
 
 .generic-formula-box {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   font-size: 0.96rem;
   color: var(--text-muted);
   padding: 8px 10px;
   background: var(--formula-generic-bg);
   border: 1px dashed var(--border);
   border-radius: 8px;
-  text-align: center;
   overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .formula-sublabel {
@@ -555,12 +715,32 @@ body {
 }
 
 .formula-box {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   font-size: 1.1rem;
   padding: 10px;
   background: var(--bg);
   border-radius: 8px;
-  text-align: center;
   overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.formula-line {
+  white-space: nowrap;
+  flex-shrink: 0;
+  width: max-content;
+}
+
+.generic-formula-box .formula-line,
+.formula-box .formula-line {
+  margin: 0 auto;
+}
+
+.formula-line .katex,
+.formula-line .katex-html {
+  white-space: nowrap;
 }
 
 .live-values {

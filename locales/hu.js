@@ -20,7 +20,11 @@ window.LabI18n.registerLocale("hu", {
     topicsHeader: "Témakörök és leckék",
     pause: "Szünet",
     play: "Indítás",
+    stop: "Leállítás",
     reset: "Visszaállítás",
+    simTransportAria: "Szimuláció lejátszás vezérlői",
+    simSpeedGroupAria: "Szimuláció lejátszási sebessége",
+    simSpeedCustomAria: "Egyéni lejátszási sebességszorzó",
     zoomInTitle: "Nagyítás",
     zoomInAria: "Nagyítás",
     zoomResetTitle: "Nagyítás és eltolás alaphelyzetbe",
@@ -119,12 +123,20 @@ window.LabI18n.registerLocale("hu", {
   },
   physics: {
     maxHeight: "Maximális magasság: {val} m",
-    totalRange: "Teljes lőtáv: {val} m",
+    totalRange: "Vízszintes távolság: {val} m",
     flightTime: "Repülési idő: {val} s",
     projectileOverlay: "t = {t}s | x = {x}m, y = {y}m",
-    chargeVal: "Töltés: q = {q} C",
+    chargeVal: "Töltés: q = {q} C | m = 1 kg",
     particleSpeed: "Részecske sebessége: |v| = {v} m/s",
-    lorentzOverlay: "Pozíció: ({x}, {y}) | B = {B} T, E = {E} N/C"
+    cyclotronRadiusSummary: "Ciklotronsugár: r_c = {val} m",
+    lorentzOverlay: "Pozíció: ({x}m, {y}m) | B = {B} T, E = {E} N/C",
+    startMarker: "Kezdet ({x}; {y})",
+    maxHeightMarker: "H_max = {val} m",
+    rangeMarker: "R = {val} m",
+    deltaXMarker: "Δx = {val} m",
+    cyclotronCenterMarker: "C ({x}; {y})",
+    cyclotronRadiusMarker: "r_c = {val} m",
+    maxDispMarker: "d_max = {val} m"
   },
   topics: {
     "linear-explorer": {
@@ -231,8 +243,10 @@ window.LabI18n.registerLocale("hu", {
     },
     "projectile-motion": {
       title: "Ferdepályás hajítás",
-      description: "Indíts el egy testet homogén gravitációs térben, és figyeld meg a parabolapályát, a lőtávot és a csúcsmagasságot.",
+      description: "Indíts el egy testet az (x₀; y₀) pontból homogén gravitációs térben, és figyeld meg a parabolapályát, a lőtávot és a csúcsmagasságot.",
       sliders: {
+        x0: "Kezdőpozíció (x₀)",
+        y0: "Kezdőmagasság (y₀ ≥ 0)",
         v0: "Kezdősebesség (v₀)",
         angle: "Kilövési szög (θ)",
         g: "Gravitáció (g)"
@@ -240,8 +254,10 @@ window.LabI18n.registerLocale("hu", {
     },
     "lorentz-force": {
       title: "Töltött részecske elektromos és mágneses térben",
-      description: "Figyeld meg, hogyan térül el a mozgó töltés mágneses térben (B), és hogyan gyorsul függőleges elektromos térben (E).",
+      description: "Figyeld meg, hogyan térül el az (x₀; y₀) pontból induló töltés mágneses térben (B), és hogyan gyorsul függőleges elektromos térben (E).",
       sliders: {
+        x0: "Kezdőpozíció (x₀)",
+        y0: "Kezdőpozíció (y₀)",
         q: "Töltés (q)",
         B: "Mágneses indukció (B_z)",
         E: "Elektromos térerősség (E_y)",

@@ -65,16 +65,51 @@
             <h2 id="topicTitle" data-i18n="app.loading">Loading...</h2>
           </div>
           <div class="stage-controls" id="simTransportControls" style="display: none;">
-            <button id="playPauseBtn" class="btn btn-primary" data-i18n="ui.pause">Pause</button>
-            <button id="resetSimBtn" class="btn btn-secondary" data-i18n="ui.reset">Reset</button>
+            <div class="sim-transport-group" role="group" aria-label="Simulation playback controls" data-i18n-aria="ui.simTransportAria">
+              <button id="simPlayBtn" type="button" class="sim-transport-btn active" title="Play" aria-label="Play"
+                aria-pressed="true" data-i18n-title="ui.play" data-i18n-aria="ui.play">
+                <svg viewBox="0 0 16 16" class="sim-transport-icon" aria-hidden="true">
+                  <polygon points="4,2.8 13,8 4,13.2" fill="currentColor" />
+                </svg>
+              </button>
+              <button id="simPauseBtn" type="button" class="sim-transport-btn" title="Pause" aria-label="Pause"
+                aria-pressed="false" data-i18n-title="ui.pause" data-i18n-aria="ui.pause">
+                <svg viewBox="0 0 16 16" class="sim-transport-icon" aria-hidden="true">
+                  <rect x="3.5" y="3" width="3.1" height="10" rx="0.8" fill="currentColor" />
+                  <rect x="9.4" y="3" width="3.1" height="10" rx="0.8" fill="currentColor" />
+                </svg>
+              </button>
+              <button id="simStopBtn" type="button" class="sim-transport-btn" title="Stop" aria-label="Stop"
+                aria-pressed="false" data-i18n-title="ui.stop" data-i18n-aria="ui.stop">
+                <svg viewBox="0 0 16 16" class="sim-transport-icon" aria-hidden="true">
+                  <rect x="3.5" y="3.5" width="9" height="9" rx="1.2" fill="currentColor" />
+                </svg>
+              </button>
+            </div>
+            <div class="sim-speed-control" id="simSpeedControl">
+              <div class="sim-speed-presets" role="group" aria-label="Playback speed" data-i18n-aria="ui.simSpeedGroupAria">
+                <button type="button" class="sim-speed-btn" data-speed="0.5">0.5&times;</button>
+                <button type="button" class="sim-speed-btn" data-speed="0.75">0.75&times;</button>
+                <button type="button" class="sim-speed-btn active" data-speed="1">1&times;</button>
+                <button type="button" class="sim-speed-btn" data-speed="1.5">1.5&times;</button>
+                <button type="button" class="sim-speed-btn" data-speed="2">2&times;</button>
+              </div>
+              <div class="sim-speed-custom">
+                <input id="simSpeedInput" type="text" inputmode="decimal" class="sim-speed-input" value="1"
+                  aria-label="Custom playback speed" data-i18n-aria="ui.simSpeedCustomAria" autocomplete="off" />
+                <span class="sim-speed-unit" aria-hidden="true">&times;</span>
+              </div>
+            </div>
           </div>
         </div>
         <p id="topicDescription" class="topic-desc"></p>
 
         <div class="canvas-wrapper">
           <canvas id="labCanvas"></canvas>
-          <div id="canvasOverlayReadout" class="overlay-readout"></div>
-          <div id="canvasFormulaOverlay" class="canvas-formula-overlay" aria-live="polite"></div>
+          <div class="canvas-hud-top">
+            <div id="canvasOverlayReadout" class="overlay-readout"></div>
+            <div id="canvasFormulaOverlay" class="canvas-formula-overlay" aria-live="polite"></div>
+          </div>
           <div id="canvasZoomControls" class="canvas-zoom-controls" style="display: none;">
             <button id="zoomInBtn" type="button" class="zoom-ctrl-btn" title="Zoom in" aria-label="Zoom in"
               data-i18n-title="ui.zoomInTitle" data-i18n-aria="ui.zoomInAria">+</button>

@@ -71,21 +71,31 @@
 
   function renderMathTo(el, latex) {
     if (!el) return;
-    const nextLatex = latex || "";
+    const rows = (Array.isArray(latex) ? latex : String(latex || "").split(/\r?\n/))
+      .map(s => String(s || "").trim())
+      .filter(Boolean);
+    const normalized = rows.join("\n");
     const katexReady = Boolean(window.katex);
-    const cacheKey = `${katexReady ? "1" : "0"}|${nextLatex}`;
+    const cacheKey = `${katexReady ? "1" : "0"}|${normalized}`;
     if (el.dataset.lastMathKey === cacheKey) return;
     el.dataset.lastMathKey = cacheKey;
 
-    if (!nextLatex) {
+    if (rows.length === 0) {
       el.textContent = "";
       return;
     }
-    if (window.katex) {
-      window.katex.render(nextLatex, el, { throwOnError: false });
-    } else {
-      el.textContent = nextLatex;
-    }
+
+    el.textContent = "";
+    rows.forEach(rowLatex => {
+      const lineEl = document.createElement("div");
+      lineEl.className = "formula-line";
+      if (window.katex) {
+        window.katex.render(rowLatex, lineEl, { throwOnError: false });
+      } else {
+        lineEl.textContent = rowLatex;
+      }
+      el.appendChild(lineEl);
+    });
   }
 
   window.getLabThemeColors = getThemeColors;

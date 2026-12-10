@@ -20,7 +20,11 @@ window.LabI18n.registerLocale("en", {
     topicsHeader: "Topics & Lessons",
     pause: "Pause",
     play: "Play",
+    stop: "Stop",
     reset: "Reset",
+    simTransportAria: "Simulation playback controls",
+    simSpeedGroupAria: "Simulation playback speed",
+    simSpeedCustomAria: "Custom playback speed multiplier",
     zoomInTitle: "Zoom in",
     zoomInAria: "Zoom in",
     zoomResetTitle: "Reset zoom and pan",
@@ -119,12 +123,20 @@ window.LabI18n.registerLocale("en", {
   },
   physics: {
     maxHeight: "Max Height: {val} m",
-    totalRange: "Total Range: {val} m",
+    totalRange: "Horizontal Distance: {val} m",
     flightTime: "Flight Time: {val} s",
     projectileOverlay: "t = {t}s | x = {x}m, y = {y}m",
-    chargeVal: "Charge q = {q} C",
+    chargeVal: "Charge q = {q} C | m = 1 kg",
     particleSpeed: "Particle Speed |v| = {v} m/s",
-    lorentzOverlay: "Pos: ({x}, {y}) | B = {B} T, E = {E} N/C"
+    cyclotronRadiusSummary: "Cyclotron radius: r_c = {val} m",
+    lorentzOverlay: "Pos: ({x}m, {y}m) | B = {B} T, E = {E} N/C",
+    startMarker: "Start ({x}; {y})",
+    maxHeightMarker: "H_max = {val} m",
+    rangeMarker: "R = {val} m",
+    deltaXMarker: "Δx = {val} m",
+    cyclotronCenterMarker: "C ({x}; {y})",
+    cyclotronRadiusMarker: "r_c = {val} m",
+    maxDispMarker: "d_max = {val} m"
   },
   topics: {
     "linear-explorer": {
@@ -231,8 +243,10 @@ window.LabI18n.registerLocale("en", {
     },
     "projectile-motion": {
       title: "Projectile Motion in Gravity",
-      description: "Launch a projectile under uniform downward gravity and observe its parabolic trajectory, range, and peak height.",
+      description: "Launch a projectile from (x₀; y₀) under uniform downward gravity and observe its parabolic trajectory, range, and peak height.",
       sliders: {
+        x0: "Initial Position (x₀)",
+        y0: "Initial Height (y₀ ≥ 0)",
         v0: "Initial Speed (v₀)",
         angle: "Launch Angle (θ)",
         g: "Gravity (g)"
@@ -240,8 +254,10 @@ window.LabI18n.registerLocale("en", {
     },
     "lorentz-force": {
       title: "Charged Particle in Electric & Magnetic Fields",
-      description: "Observe how a moving charged particle curves in a magnetic field (B) and accelerates in a vertical electric field (E).",
+      description: "Observe how a charged particle starting at (x₀; y₀) curves in a magnetic field (B) and accelerates in a vertical electric field (E).",
       sliders: {
+        x0: "Initial Position (x₀)",
+        y0: "Initial Position (y₀)",
         q: "Charge (q)",
         B: "Magnetic Field (B_z)",
         E: "Electric Field (E_y)",
