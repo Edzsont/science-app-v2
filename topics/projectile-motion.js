@@ -47,11 +47,12 @@ window.registerTopic({
     const y = Math.max(0, vy * state.t - 0.5 * p.g * state.t * state.t);
     state.trail.push({ x, y });
   },
-  render(ctx, width, height, p, state) {
+  render(ctx, width, height, p, state, options) {
     const groundY = height - 45;
     const startX = 50;
     const scale = Math.min((width - 100) / 140, (height - 90) / 70);
-    const plotColor = p.plotColor || "#f59e0b";
+    const previewParams = (options && options.previewParams) || p;
+    const plotColor = previewParams.plotColor || p.plotColor || "#f59e0b";
 
     const themeColors = window.getLabThemeColors
       ? window.getLabThemeColors()
@@ -64,6 +65,43 @@ window.registerTopic({
     ctx.moveTo(0, groundY);
     ctx.lineTo(width, groundY);
     ctx.stroke();
+
+    function drawPredictedArc(simP, dash, alpha) {
+      const pRad = (simP.angle * Math.PI) / 180;
+      const pVx = simP.v0 * Math.cos(pRad);
+      const pVy = simP.v0 * Math.sin(pRad);
+      const pTFlight = (2 * pVy) / simP.g;
+      if (!Number.isFinite(pTFlight) || pTFlight <= 0) return;
+
+      ctx.save();
+      ctx.strokeStyle = plotColor;
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = 2;
+      ctx.setLineDash(dash);
+      ctx.beginPath();
+      const samples = 72;
+      for (let i = 0; i <= samples; i++) {
+        const t = (pTFlight * i) / samples;
+        const px = startX + pVx * t * scale;
+        const py = groundY - Math.max(0, pVy * t - 0.5 * simP.g * t * t) * scale;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Current trajectory dashed line is always visible
+    drawPredictedArc(p, [7, 6], 0.38);
+
+    // Add distinct lighter dashed preview line while sliders differ from committed state
+    const hasPreviewDiff =
+      Math.abs(previewParams.v0 - p.v0) > 1e-6 ||
+      Math.abs(previewParams.angle - p.angle) > 1e-6 ||
+      Math.abs(previewParams.g - p.g) > 1e-6;
+    if (hasPreviewDiff) {
+      drawPredictedArc(previewParams, [3, 5], 0.28);
+    }
 
     // Trail
     if (state.trail.length > 1) {

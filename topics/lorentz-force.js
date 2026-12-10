@@ -59,7 +59,8 @@ window.registerTopic({
       state.initialized = false;
     }
   },
-  render(ctx, width, height, p, state) {
+  render(ctx, width, height, p, state, options) {
+    const previewParams = (options && options.previewParams) || p;
     const themeColors = window.getLabThemeColors
       ? window.getLabThemeColors()
       : { fieldStroke: "rgba(148, 163, 184, 0.25)", fieldFill: "rgba(148, 163, 184, 0.35)" };
@@ -83,7 +84,54 @@ window.registerTopic({
       }
     }
 
-    const plotColor = p.plotColor || "#38bdf8";
+    const plotColor = previewParams.plotColor || p.plotColor || "#38bdf8";
+
+    function drawPredictedPath(simP, dash, alpha) {
+      let sx = width * 0.25;
+      let sy = height * 0.5;
+      let svx = simP.v0;
+      let svy = 0;
+      const h = (1 / 60) / 8;
+      const mass = 1.0;
+
+      ctx.save();
+      ctx.strokeStyle = plotColor;
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = 2;
+      ctx.setLineDash(dash);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+
+      for (let frame = 0; frame < 260; frame++) {
+        for (let i = 0; i < 8; i++) {
+          const ax = (simP.q * svy * simP.B) / mass;
+          const ay = (simP.q * (simP.E - svx * simP.B)) / mass;
+          svx += ax * h;
+          svy += ay * h;
+          sx += svx * h;
+          sy += svy * h;
+        }
+        ctx.lineTo(sx, sy);
+        if (sx < 0 || sx > width || sy < 0 || sy > height) {
+          break;
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Current trajectory dashed line is always visible
+    drawPredictedPath(p, [7, 6], 0.38);
+
+    // Add distinct lighter dashed preview line while sliders differ from committed state
+    const hasPreviewDiff =
+      Math.abs(previewParams.q - p.q) > 1e-6 ||
+      Math.abs(previewParams.B - p.B) > 1e-6 ||
+      Math.abs(previewParams.E - p.E) > 1e-6 ||
+      Math.abs(previewParams.v0 - p.v0) > 1e-6;
+    if (hasPreviewDiff) {
+      drawPredictedPath(previewParams, [3, 5], 0.28);
+    }
 
     // Draw Trail
     if (state.trail.length > 1) {
@@ -108,8 +156,8 @@ window.registerTopic({
     return window.t("physics.lorentzOverlay", {
       x: Math.round(drawX),
       y: Math.round(drawY),
-      B: p.B,
-      E: p.E
+      B: previewParams.B,
+      E: previewParams.E
     });
   }
 });
