@@ -41,6 +41,7 @@ window.LabI18n.registerLocale("hu", {
     addTabAria: "Új paraméterlap és grafikon hozzáadása",
     paramTabsAria: "Paraméterkészletek",
     graphTabLabel: "{n}. grafikon",
+    simTabLabel: "{n}. kilövés",
     removeTabTitle: "{label} eltávolítása",
     paramValueAria: "{label} értéke",
     plotColor: "Görbe színe",
@@ -55,12 +56,24 @@ window.LabI18n.registerLocale("hu", {
     calcHintHtml: "Tipp: Használd az <code>nthRoot(x, n)</code> függvényt n-edik gyökhöz és a <code>log(x, alap)</code> függvényt tetszőleges alapú logaritmushoz.",
     calcError: "Hiba: Érvénytelen kifejezés"
   },
+  subjects: {
+    math: "Matematika",
+    physics: "Fizika"
+  },
+  subgroups: {
+    functions: "Függvények",
+    coordGeometry: "Koordinátageometria",
+    trigonometry: "Trigonometria"
+  },
   categories: {
-    algebra: "Matematika • Algebra",
-    expLog: "Matematika • Exp. és Log.",
-    trigonometry: "Matematika • Trigonometria",
-    kinematics: "Fizika • Kinematika",
-    electromagnetism: "Fizika • Elektromágnesesség"
+    functions: "Matematika · Függvények",
+    coordGeometry: "Matematika · Koordinátageometria",
+    trigonometry: "Matematika · Trigonometria",
+    physics: "Fizika",
+    algebra: "Matematika · Algebra",
+    expLog: "Matematika · Exp. és Log.",
+    kinematics: "Fizika · Kinematika",
+    electromagnetism: "Fizika · Elektromágnesesség"
   },
   math: {
     pointReadout: "Pont: ({x}; {y})",
@@ -119,7 +132,24 @@ window.LabI18n.registerLocale("hu", {
     empty: "Üres",
     undefinedPhiGt1: "Értelmezetlen (|φ| > 1)",
     constantLineY: "Konstans egyenes: y = {y}",
-    horizAsymptotesTwo: "Vízszintes aszimptoták: y = {low}, y = {high}"
+    horizAsymptotesTwo: "Vízszintes aszimptoták: y = {low}, y = {high}",
+    circleCenter: "Középpont: C({h}; {k})",
+    circleRadiusDiameter: "Sugár: r = {r} | Átmérő: d = {d}",
+    circleCircumferenceArea: "Kerület: {c} | Terület: {area}",
+    circlePointOn: "P pont: ({x}; {y}) | θ = {deg}°",
+    circleXInterceptsTwo: "x-tengelymetszetek: ({x1}; 0), ({x2}; 0)",
+    circleXInterceptOne: "x-tengelymetszet (érintő): ({x}; 0)",
+    circleNoXIntercepts: "Nincs x-tengelymetszet",
+    circleYInterceptsTwo: "y-tengelymetszetek: (0; {y1}), (0; {y2})",
+    circleYInterceptOne: "y-tengelymetszet (érintő): (0; {y})",
+    circleNoYIntercepts: "Nincs y-tengelymetszet",
+    circleOverlay: "C({h}; {k}) | r = {r} | P({x}; {y})",
+    vectorComponents: "Komponensek: v = ({vx}; {vy})",
+    vectorMagnitude: "Hossz: |v| = {mag}",
+    vectorAngle: "Irányszög: θ = {deg}° ({rad} rad)",
+    vectorUnit: "Egységvektor: û = ({ux}; {uy})",
+    vectorZeroUnit: "Egységvektor: nincs (nullvektor)",
+    vectorOverlay: "v = ({vx}; {vy}) | |v| = {mag} | θ = {deg}°"
   },
   physics: {
     maxHeight: "Maximális magasság: {val} m",
@@ -146,6 +176,10 @@ window.LabI18n.registerLocale("hu", {
         m: "m - meredekség",
         b: "b - y-tengelymetszet"
       }
+    },
+    "line-equation": {
+      title: "Egyenes egyenlete",
+      description: "Állítsd az m meredekséget és a b tengelymetszetet az y = mx + b egyenes egyenletének és tengelymetszeteinek síkbeli vizsgálatához."
     },
     "quadratic-explorer": {
       title: "Másodfokú függvény",
@@ -184,6 +218,26 @@ window.LabI18n.registerLocale("hu", {
         a: "a - függőleges nyújtás",
         b: "b - vízszintes eltolás",
         c: "c - függőleges eltolás"
+      }
+    },
+    "circle-explorer": {
+      title: "Kör",
+      description: "Húzd a C(h; k) középpontot, az r sugárfogantyút vagy a körön lévő P(x; y) pontot az (x − h)² + (y − k)² = r² egyenlet és több kör összehasonlításához.",
+      sliders: {
+        h: "h - középpont x",
+        k: "k - középpont y",
+        r: "r - sugár",
+        pointAngle: "θ - pont szöge"
+      }
+    },
+    "vector-explorer": {
+      title: "2D vektorok",
+      description: "Húzd a vektor végét vagy állítsd a (vₓ; vᵧ) komponenseket, a |v| hosszt és a θ szöget a síkvektorok vizsgálatához és összehasonlításához.",
+      sliders: {
+        vx: "vₓ - x komponens",
+        vy: "vᵧ - y komponens",
+        mag: "|v| - hossz",
+        angle: "θ - irányszög"
       }
     },
     "exponential-explorer": {

@@ -855,33 +855,48 @@
     const placed = placeNonOverlappingLabelBox(width, height, px, py, boxW, boxH, {
       align: "right",
       valign: "above",
-      anchorRadius: opts.anchorRadius || 10
+      anchorRadius: opts.anchorRadius || 10,
+      skipRegisterLabel: Boolean(opts.hideLabel)
     });
     const lx = placed.lx;
     const ly = placed.ly;
 
-    if (placed.leaderGap > 18) {
-      ctx.save();
-      ctx.strokeStyle = color;
-      ctx.globalAlpha = 0.4;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(px, py);
-      ctx.lineTo(placed.nearestX, placed.nearestY);
-      ctx.stroke();
-      ctx.restore();
+    if (opts.tabIndex !== undefined && opts.tabIndex !== null) {
+      activeHitTargets[opts.tabIndex] = {
+        px,
+        py,
+        radius: opts.hitRadius || 10,
+        lx,
+        ly,
+        boxW,
+        boxH
+      };
     }
 
-    drawRoundedRectPath(ctx, lx, ly, boxW, boxH, 6);
-    ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.94)" : "rgba(15, 23, 42, 0.92)";
-    ctx.fill();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
+    if (!opts.hideLabel) {
+      if (placed.leaderGap > 18) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.4;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(placed.nearestX, placed.nearestY);
+        ctx.stroke();
+        ctx.restore();
+      }
 
-    ctx.fillStyle = isLight ? "#0f172a" : "#f1f5f9";
-    ctx.textBaseline = "middle";
-    ctx.fillText(labelText, lx + padX, ly + boxH / 2 + 0.5);
+      drawRoundedRectPath(ctx, lx, ly, boxW, boxH, 6);
+      ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.94)" : "rgba(15, 23, 42, 0.92)";
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = opts.isLabelHovered ? 2.1 : 1.6;
+      ctx.stroke();
+
+      ctx.fillStyle = isLight ? "#0f172a" : "#f1f5f9";
+      ctx.textBaseline = "middle";
+      ctx.fillText(labelText, lx + padX, ly + boxH / 2 + 0.5);
+    }
     ctx.restore();
   }
 
@@ -909,6 +924,7 @@
     findClosestCurvePoint,
     projectDragToCurve,
     setPointHitTargetsMap,
+    getPointHitTargetsMap: () => activeHitTargets,
     clearPlacedLabels,
     setHudAvoidRects,
     placeNonOverlappingLabelBox,

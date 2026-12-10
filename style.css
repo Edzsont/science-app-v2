@@ -188,14 +188,16 @@ body {
   font-weight: 700;
 }
 
-.nav-group {
-  margin-bottom: 8px;
+.nav-subject {
+  margin-bottom: 10px;
   border-bottom: 1px solid var(--border);
-  padding-bottom: 6px;
+  padding-bottom: 8px;
 }
 
-.nav-group:last-child {
+.nav-subject:last-child {
   border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
 }
 
 .nav-group-toggle {
@@ -206,14 +208,26 @@ body {
   gap: 8px;
   background: transparent;
   border: none;
-  padding: 7px 6px;
+  padding: 7px 8px;
   border-radius: 7px;
-  color: var(--primary);
-  font-size: 0.78rem;
-  font-weight: 700;
   cursor: pointer;
   text-align: left;
-  transition: background 0.15s;
+  transition: background 0.15s, color 0.15s;
+}
+
+.nav-subject-toggle {
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.nav-subgroup-toggle {
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 6px 8px;
 }
 
 .nav-group-toggle:hover {
@@ -239,16 +253,35 @@ body {
   transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.nav-group.collapsed .nav-group-chevron {
+.nav-subject.collapsed > .nav-subject-toggle .nav-group-chevron,
+.nav-subgroup.collapsed > .nav-subgroup-toggle .nav-group-chevron {
   transform: rotate(-90deg);
 }
 
-.nav-group-items {
-  margin-top: 3px;
+.nav-subject-body {
+  margin-top: 4px;
   padding-left: 6px;
 }
 
-.nav-group.collapsed .nav-group-items {
+.nav-subject.collapsed > .nav-subject-body {
+  display: none;
+}
+
+.nav-subgroup {
+  margin-top: 4px;
+}
+
+.nav-subgroup:first-child {
+  margin-top: 0;
+}
+
+.nav-subgroup-items,
+.nav-subject-items {
+  margin-top: 2px;
+  padding-left: 8px;
+}
+
+.nav-subgroup.collapsed > .nav-subgroup-items {
   display: none;
 }
 
@@ -440,15 +473,12 @@ body {
 }
 
 .badge {
-  display: inline-block;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--accent-soft);
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   color: var(--accent);
-  margin-bottom: 4px;
+  margin-bottom: 3px;
 }
 
 .topic-desc {

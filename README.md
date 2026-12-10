@@ -1,14 +1,14 @@
 # Math & Physics Interactive Lab (`math-physics-lab`)
 
-An interactive, zero-build-step vanilla HTML, CSS, and JavaScript web application for exploring 13 mathematical function families and 2 animated physics simulations on a HiDPI 2D HTML5 Canvas, with live KaTeX formula rendering and a Math.js scientific calculator.
+An interactive, zero-build-step vanilla HTML, CSS, and JavaScript web application for exploring 15 mathematical topics & coordinate geometry explorers and 2 animated physics simulations on a HiDPI 2D HTML5 Canvas, with live KaTeX formula rendering and a Math.js scientific calculator.
 
 ## Features
 
-- **3-Column Workspace**: Collapsible topic navigation sidebar, interactive HiDPI 2D Canvas stage with `5%–5000%` zoom, auto-framed `1:1` coordinate grids across both math explorers and physics simulations, RMB desktop panning, two-finger touch panning, hover curve coordinate probes with LMB click-and-drag snapping, 2D closest-point steep-curve dragging, and inline editable `(x; y)` point pills, plus an inspector panel with generic formula, multi-tab parameters, plot colors, and live calculated properties.
-- **15 Interactive Topics**:
-  - **Algebra**: Linear, Quadratic (vertex form), Square Root (with `±a`/`±x` switches), n-th Polynomial, Reciprocal (`1/x`).
-  - **Exp & Log**: Exponential, Logarithmic.
-  - **Trigonometry**: Sine, Cosine, Tangent, Arcsine, Arccosine, Arctangent (all with `A`, `ω | f` angular/ordinary frequency toggle, lowercase phase `φ`, and vertical shift `c`).
+- **3-Column Workspace**: Collapsible topic navigation sidebar, interactive HiDPI 2D Canvas stage with `5%–5000%` zoom, auto-framed `1:1` coordinate grids across both math explorers and physics simulations, RMB desktop panning, two-finger touch panning, hover curve coordinate probes with LMB click-and-drag snapping, 2D closest-point steep-curve dragging, direct geometric handle manipulation, and inline editable `(x; y)` point pills, plus an inspector panel with generic formula, multi-tab parameters, plot colors, and live calculated properties.
+- **17 Interactive Topics Organized by Mathematics & Physics**:
+  - **Mathematics — Functions**: Linear (`f(x) = mx + b`), Quadratic (vertex form), Square Root (with `±a`/`±x` switches), n-th Polynomial, Reciprocal (`1/x`), Exponential, and Logarithmic.
+  - **Mathematics — Coordinate Geometry**: Equation of the Line (`y = mx + b`, sharing the interactive Linear explorer with Coordinate Geometry framing), Circle (draggable center `C(h; k)`, radius grip `r`, perimeter point `P(x; y)`), and 2D Vectors (draggable tip `(vₓ; vᵧ)`, coupled magnitude `|v|` and angle `θ`, orthogonal legs).
+  - **Mathematics — Trigonometry**: Sine, Cosine, Tangent, Arcsine, Arccosine, Arctangent (all with `A`, `ω | f` angular/ordinary frequency toggle, lowercase phase `φ`, and vertical shift `c`).
   - **Physics**: Projectile Motion in Gravity (`x₀`, `y₀ ≥ 0`, `v₀`, `θ`, `g`) and Charged Particle in Electric & Magnetic Fields (`x₀`, `y₀`, `q`, `B_z`, `E_y`, `v_x`), both with `1:1` coordinate axes, true velocity-proportional motion, key graph markers, live moving `(x; y)` badges, and `0.5×`–`2×` + custom playback speeds.
 - **Multi-Tab Function Comparison**: Plot multiple functions simultaneously (`+` tab button) with independent parameters, colors, draggable curve points, and clickable canvas formula badges.
 - **Internationalization (`i18n.js`)**: Instant topbar language switching (`English`, `Magyar`) with zero page reload and zero loss of current parameters, open tabs, edited points, simulation progress, zoom/pan state, or plot colors.
@@ -37,6 +37,8 @@ An interactive, zero-build-step vanilla HTML, CSS, and JavaScript web applicatio
 │   ├── sqrt-explorer.js
 │   ├── polynomial-explorer.js
 │   ├── reciprocal-explorer.js
+│   ├── circle-explorer.js
+│   ├── vector-explorer.js
 │   ├── exponential-explorer.js
 │   ├── logarithmic-explorer.js
 │   ├── trig-helpers.js          # Shared trigonometric/wave controls & frequency/phase helpers
@@ -109,3 +111,6 @@ Then open `http://localhost:3000`.
 - **Hover Curve Probe, Click-to-Snap & 2D Curve Projection**: Added an active-curve hover probe dot with `(x; y)` readout and LMB/tap click-to-snap that immediately engages dragging while held, plus 2D Euclidean closest-point curve projection (`projectDragToCurve`) so dragging test points stays smooth and proportional along steep curves and vertical domain edges.
 - **Physics Coordinate Systems, Key Markers, Initial Position & Playback Speed**: Upgraded Projectile Motion and Lorentz Force to auto-framed `1:1` meter coordinate grids with full zoom/pan, `x₀`/`y₀` initial position sliders (defaulting to `(0; 0)`, with `y₀ ≥ 0` enforced in mechanics), true speed-proportional simulation ticks with `0.5×`/`0.75×`/`1×`/`1.5×`/`2×` presets and custom speed multiplier input, landmark graph markers (start, `H_max`, range, cyclotron center/`r_c`, and max displacement), and a live `(x; y)` coordinate badge following the moving object.
 - **Transport Icons, Collision-Free Labels, Multi-Row Formulas & Timing Stability**: Replaced simulation controls with Play/Pause/Stop SVG icon buttons, added per-frame bounding-box collision avoidance across canvas labels and non-overlapping top HUD flex layout, rendered multi-equation formulas onto separate non-wrapping rows, cached Lorentz Force trajectory horizons, and decoupled KaTeX DOM updates from the 60fps simulation loop.
+- **Multi-Tab Projectile Launches, Trajectory Scrubbing & Position Editing**: Enabled multi-tab launch comparison in Projectile Motion with synchronized takeoff/looping once all projectiles land, active-tab-only markers and coordinate pills, stopped/paused 2D trajectory scrubbing by dragging the projectile or arc, and inline `(x; y)` coordinate editing solved along the active trajectory (nearest time branch for `y`), plus Spacebar play/pause toggling.
+- **Coordinate Geometry Circles & 2D Vectors**: Added `circle-explorer.js` and `vector-explorer.js` with multi-tab comparison, direct canvas handle dragging (circle center, radius grip, perimeter point, and vector tip), coupled Cartesian/polar vector controls, and inline editable `(x; y)` pills.
+- **Mathematics & Physics Taxonomy Reorganization**: Grouped navigation into collapsible **Mathematics** (expanded by default with **Functions**, **Coordinate Geometry**, and **Trigonometry**) and **Physics** (collapsed by default) subject drawers, supporting shared overlapping entries such as *Linear Function* (`f(x) = mx + b`) and *Equation of the Line* (`y = mx + b`).

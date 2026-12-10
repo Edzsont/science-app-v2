@@ -41,6 +41,7 @@ window.LabI18n.registerLocale("en", {
     addTabAria: "Add new parameter tab and graph",
     paramTabsAria: "Parameter sets",
     graphTabLabel: "Graph {n}",
+    simTabLabel: "Launch {n}",
     removeTabTitle: "Remove {label}",
     paramValueAria: "{label} value",
     plotColor: "Plot color",
@@ -55,12 +56,24 @@ window.LabI18n.registerLocale("en", {
     calcHintHtml: "Tip: Use <code>nthRoot(x, n)</code> for n-th root and <code>log(x, base)</code> for any base logarithm.",
     calcError: "Error: Invalid expression"
   },
+  subjects: {
+    math: "Mathematics",
+    physics: "Physics"
+  },
+  subgroups: {
+    functions: "Functions",
+    coordGeometry: "Coordinate Geometry",
+    trigonometry: "Trigonometry"
+  },
   categories: {
-    algebra: "Mathematics • Algebra",
-    expLog: "Mathematics • Exp & Log",
-    trigonometry: "Mathematics • Trigonometry",
-    kinematics: "Physics • Kinematics",
-    electromagnetism: "Physics • Electromagnetism"
+    functions: "Mathematics · Functions",
+    coordGeometry: "Mathematics · Coordinate Geometry",
+    trigonometry: "Mathematics · Trigonometry",
+    physics: "Physics",
+    algebra: "Mathematics · Algebra",
+    expLog: "Mathematics · Exp & Log",
+    kinematics: "Physics · Kinematics",
+    electromagnetism: "Physics · Electromagnetism"
   },
   math: {
     pointReadout: "Point: ({x}; {y})",
@@ -119,7 +132,24 @@ window.LabI18n.registerLocale("en", {
     empty: "Empty",
     undefinedPhiGt1: "Undefined (|φ| > 1)",
     constantLineY: "Constant line: y = {y}",
-    horizAsymptotesTwo: "Horizontal asymptotes: y = {low}, y = {high}"
+    horizAsymptotesTwo: "Horizontal asymptotes: y = {low}, y = {high}",
+    circleCenter: "Center: C({h}; {k})",
+    circleRadiusDiameter: "Radius: r = {r} | Diameter: d = {d}",
+    circleCircumferenceArea: "Circumference: {c} | Area: {area}",
+    circlePointOn: "Point P: ({x}; {y}) | θ = {deg}°",
+    circleXInterceptsTwo: "x-intercepts: ({x1}; 0), ({x2}; 0)",
+    circleXInterceptOne: "x-intercept (tangent): ({x}; 0)",
+    circleNoXIntercepts: "No x-intercepts",
+    circleYInterceptsTwo: "y-intercepts: (0; {y1}), (0; {y2})",
+    circleYInterceptOne: "y-intercept (tangent): (0; {y})",
+    circleNoYIntercepts: "No y-intercepts",
+    circleOverlay: "C({h}; {k}) | r = {r} | P({x}; {y})",
+    vectorComponents: "Components: v = ({vx}; {vy})",
+    vectorMagnitude: "Magnitude: |v| = {mag}",
+    vectorAngle: "Direction angle: θ = {deg}° ({rad} rad)",
+    vectorUnit: "Unit vector: û = ({ux}; {uy})",
+    vectorZeroUnit: "Unit vector: undefined (zero vector)",
+    vectorOverlay: "v = ({vx}; {vy}) | |v| = {mag} | θ = {deg}°"
   },
   physics: {
     maxHeight: "Max Height: {val} m",
@@ -146,6 +176,10 @@ window.LabI18n.registerLocale("en", {
         m: "m - slope",
         b: "b - y-intercept"
       }
+    },
+    "line-equation": {
+      title: "Equation of the Line",
+      description: "Adjust slope m and y-intercept b to explore the line equation y = mx + b, intercepts (0; b) and (-b/m; 0), and line geometry on the plane."
     },
     "quadratic-explorer": {
       title: "Quadratic Function Explorer",
@@ -184,6 +218,26 @@ window.LabI18n.registerLocale("en", {
         a: "a - vertical stretch",
         b: "b - horizontal shift",
         c: "c - vertical shift"
+      }
+    },
+    "circle-explorer": {
+      title: "Circle",
+      description: "Drag center C(h; k), radius handle r, or point P(x; y) on the circle to explore (x − h)² + (y − k)² = r² and compare multiple circles.",
+      sliders: {
+        h: "h - center x",
+        k: "k - center y",
+        r: "r - radius",
+        pointAngle: "θ - point angle"
+      }
+    },
+    "vector-explorer": {
+      title: "2D Vectors",
+      description: "Drag the vector tip or adjust components (vₓ; vᵧ), magnitude |v|, and angle θ to explore 2D vectors and compare multiple vectors.",
+      sliders: {
+        vx: "vₓ - x component",
+        vy: "vᵧ - y component",
+        mag: "|v| - magnitude",
+        angle: "θ - angle"
       }
     },
     "exponential-explorer": {

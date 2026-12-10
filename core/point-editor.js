@@ -9,6 +9,51 @@
     return Number(val.toFixed(4)).toString();
   }
 
+  function isSimPositionEditable(topic) {
+    return Boolean(
+      topic &&
+      topic.animated &&
+      typeof topic.getPositionAtTime === "function" &&
+      typeof topic.validatePositionX === "function" &&
+      typeof topic.validatePositionY === "function"
+    );
+  }
+
+  function isHandleCoordsEditable(topic) {
+    return Boolean(
+      topic &&
+      !topic.animated &&
+      typeof topic.getEditableHandleCoords === "function" &&
+      typeof topic.validateHandleX === "function" &&
+      typeof topic.validateHandleY === "function"
+    );
+  }
+
+  function isEditableTab(topic, tab) {
+    if (!topic || !tab) return false;
+    return (
+      typeof topic.evaluateAtX === "function" ||
+      isSimPositionEditable(topic) ||
+      isHandleCoordsEditable(topic)
+    );
+  }
+
+  function getTabCoords(topic, tab) {
+    if (isSimPositionEditable(topic)) {
+      const simParams = tab.committedParams || tab.params;
+      return topic.getPositionAtTime(simParams, tab.simState);
+    }
+    if (isHandleCoordsEditable(topic)) {
+      return topic.getEditableHandleCoords(tab.params);
+    }
+    const tx =
+      typeof topic.clampTrackerX === "function"
+        ? topic.clampTrackerX(tab.trackerX, tab.params)
+        : tab.trackerX;
+    const ty = topic.evaluateAtX(tx, tab.params);
+    return { x: tx, y: ty };
+  }
+
   function createPointEditor(deps) {
     const pointLabelEditor = document.getElementById("pointLabelEditor");
     const pointEditorX = document.getElementById("pointEditorX");
@@ -28,7 +73,7 @@
       const { activeTopic, paramTabs, viewState, canvas } = ctxData;
       if (!activeTopic) return;
       const tab = paramTabs[state.tabIndex];
-      if (!tab || typeof activeTopic.evaluateAtX !== "function") {
+      if (!isEditableTab(activeTopic, tab)) {
         close();
         return;
       }
@@ -36,33 +81,43 @@
       const width = canvas.parentElement.clientWidth;
       const height = canvas.parentElement.clientHeight;
       const { scale, cx, cy } = canvasEngine.getCoordinateMetrics(width, height, viewState);
-      const tx =
-        typeof activeTopic.clampTrackerX === "function"
-          ? activeTopic.clampTrackerX(tab.trackerX, tab.params)
-          : tab.trackerX;
-      const ty = activeTopic.evaluateAtX(tx, tab.params);
-      const px = cx + tx * scale;
-      const py = cy - ty * scale;
+      const coords = getTabCoords(activeTopic, tab);
+      const px = cx + coords.x * scale;
+      const py = cy - coords.y * scale;
 
       const editorW = pointLabelEditor.offsetWidth || 156;
       const editorH = pointLabelEditor.offsetHeight || 30;
+      const hitMap = typeof canvasEngine.getPointHitTargetsMap === "function"
+        ? canvasEngine.getPointHitTargetsMap()
+        : null;
+      const target = hitMap && hitMap[state.tabIndex];
 
-      let lx = px + 12;
-      if (lx + editorW > width - 6) {
-        lx = px - editorW - 12;
+      let lx;
+      let ly;
+      if (target) {
+        lx = target.lx;
+        ly = target.ly;
+      } else {
+        lx = px + 12;
+        if (lx + editorW > width - 6) {
+          lx = px - editorW - 12;
+        }
+        ly = py - editorH - 10;
+        if (ly < 6) {
+          ly = py + 12;
+        }
       }
+
       lx = Math.max(6, Math.min(width - editorW - 6, lx));
-
-      let ly = py - editorH - 10;
-      if (ly < 6) {
-        ly = py + 12;
-      }
       ly = Math.max(6, Math.min(height - editorH - 6, ly));
 
       pointLabelEditor.style.left = `${lx}px`;
       pointLabelEditor.style.top = `${ly}px`;
+      const colorParams = isSimPositionEditable(activeTopic)
+        ? (tab.committedParams || tab.params)
+        : tab.params;
       pointLabelEditor.style.borderColor =
-        tab.params.plotColor || canvasEngine.DEFAULT_PLOT_COLOR;
+        colorParams.plotColor || canvasEngine.DEFAULT_PLOT_COLOR;
     }
 
     function close() {
@@ -84,25 +139,21 @@
       const { activeTopic, paramTabs, activeTabIndex } = ctxData;
       if (!activeTopic) return;
       const tab = paramTabs[tabIdx];
-      if (!tab || typeof activeTopic.evaluateAtX !== "function") return;
+      if (!isEditableTab(activeTopic, tab)) return;
 
       if (tabIdx !== activeTabIndex && deps.switchParamTab) {
         deps.switchParamTab(tabIdx);
       }
 
-      const tx =
-        typeof activeTopic.clampTrackerX === "function"
-          ? activeTopic.clampTrackerX(tab.trackerX, tab.params)
-          : tab.trackerX;
-      const ty = activeTopic.evaluateAtX(tx, tab.params);
+      const coords = getTabCoords(activeTopic, tab);
 
       state.suppressBlur = true;
       state.isOpen = true;
       state.tabIndex = tabIdx;
       state.dirtyField = null;
 
-      pointEditorX.value = formatEditorCoord(tx);
-      pointEditorY.value = formatEditorCoord(ty);
+      pointEditorX.value = formatEditorCoord(coords.x);
+      pointEditorY.value = formatEditorCoord(coords.y);
       pointEditorX.classList.remove("invalid");
       pointEditorY.classList.remove("invalid");
 
@@ -151,13 +202,59 @@
       const { activeTopic, paramTabs } = deps.getContext();
       if (!activeTopic) return false;
       const tab = paramTabs[state.tabIndex];
-      if (!tab || typeof activeTopic.evaluateAtX !== "function") return false;
+      if (!isEditableTab(activeTopic, tab)) return false;
 
       const inputEl = field === "y" ? pointEditorY : pointEditorX;
       const parsed = utils.parseNumericInput(inputEl.value);
       if (!Number.isFinite(parsed) || Math.abs(parsed) > MAX_SAFE_COORD) {
         inputEl.classList.add("invalid");
         return false;
+      }
+
+      if (isSimPositionEditable(activeTopic)) {
+        const simParams = tab.committedParams || tab.params;
+        const currentT = tab.simState ? tab.simState.t : 0;
+        const res = field === "x"
+          ? activeTopic.validatePositionX(parsed, simParams)
+          : activeTopic.validatePositionY(parsed, simParams, currentT);
+        if (!res || !res.valid || !Number.isFinite(res.t) || !Number.isFinite(res.x) || !Number.isFinite(res.y)) {
+          inputEl.classList.add("invalid");
+          return false;
+        }
+        if (deps.applySimTime) {
+          deps.applySimTime(res.t);
+        }
+        centerViewOnPoint(res.x, res.y);
+        pointEditorX.value = formatEditorCoord(res.x);
+        pointEditorY.value = formatEditorCoord(res.y);
+        pointEditorX.classList.remove("invalid");
+        pointEditorY.classList.remove("invalid");
+        state.dirtyField = null;
+        position();
+        if (deps.onRenderNeeded) deps.onRenderNeeded();
+        return true;
+      }
+
+      if (isHandleCoordsEditable(activeTopic)) {
+        const res = field === "x"
+          ? activeTopic.validateHandleX(parsed, tab.params)
+          : activeTopic.validateHandleY(parsed, tab.params);
+        if (!res || !res.valid || !Number.isFinite(res.x) || !Number.isFinite(res.y)) {
+          inputEl.classList.add("invalid");
+          return false;
+        }
+        if (res.paramsChanged && deps.onParamsMutated) {
+          deps.onParamsMutated();
+        }
+        centerViewOnPoint(res.x, res.y);
+        pointEditorX.value = formatEditorCoord(res.x);
+        pointEditorY.value = formatEditorCoord(res.y);
+        pointEditorX.classList.remove("invalid");
+        pointEditorY.classList.remove("invalid");
+        state.dirtyField = null;
+        position();
+        if (deps.onRenderNeeded) deps.onRenderNeeded();
+        return true;
       }
 
       let nextX;

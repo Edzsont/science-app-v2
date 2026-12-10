@@ -19,6 +19,29 @@
     return { x0, y0, v0, angle, g, vx, vy, tPeak, xPeak, maxH, tFlight, dxTotal, xLand };
   }
 
+  function evalAtTime(k, t) {
+    const clampedT = Math.max(0, Math.min(k.tFlight, Number.isFinite(t) ? t : 0));
+    const x = k.x0 + k.vx * clampedT;
+    const y = clampedT >= k.tFlight
+      ? 0
+      : Math.max(0, k.y0 + k.vy * clampedT - 0.5 * k.g * clampedT * clampedT);
+    return { t: clampedT, x, y };
+  }
+
+  function buildTrailUpToTime(k, t) {
+    const clampedT = Math.max(0, Math.min(k.tFlight, Number.isFinite(t) ? t : 0));
+    if (clampedT <= 1e-6) {
+      return [{ x: k.x0, y: k.y0 }];
+    }
+    const steps = Math.max(2, Math.min(96, Math.ceil(clampedT * 40)));
+    const trail = [];
+    for (let i = 0; i <= steps; i++) {
+      const pt = evalAtTime(k, (clampedT * i) / steps);
+      trail.push({ x: pt.x, y: pt.y });
+    }
+    return trail;
+  }
+
   window.registerTopic({
     id: "projectile-motion",
     categoryKey: "kinematics",
@@ -27,6 +50,7 @@
     defaultColor: "#f59e0b",
     description: "Launch a projectile from (x₀; y₀) under uniform downward gravity and observe its parabolic trajectory, range, and peak height.",
     animated: true,
+    multiTab: true,
     sliders: [
       { id: "x0", label: "Initial Position (x₀)", min: -30, max: 30, step: 1, default: 0, unit: "m" },
       { id: "y0", label: "Initial Height (y₀ ≥ 0)", min: 0, max: 30, step: 0.5, default: 0, unit: "m", strictMin: 0 },
@@ -44,13 +68,152 @@
       state.t = 0;
       state.trail = [{ x: k.x0, y: k.y0 }];
     },
-    getDefaultView(width, height, p) {
+    getFlightDuration(p) {
+      return computeKinematics(p || {}).tFlight;
+    },
+    getPositionAtTime(p, state) {
       const k = computeKinematics(p || {});
+      return evalAtTime(k, state ? state.t : 0);
+    },
+    setTime(p, state, targetTime) {
+      const k = computeKinematics(p || {});
+      const pt = evalAtTime(k, targetTime);
+      state.t = pt.t;
+      state.trail = buildTrailUpToTime(k, pt.t);
+    },
+    advanceToTime(p, state, targetTime) {
+      const k = computeKinematics(p || {});
+      if (k.tFlight <= 0) {
+        state.t = 0;
+        state.trail = [{ x: k.x0, y: k.y0 }];
+        return;
+      }
+      const nextT = Math.max(0, Math.min(k.tFlight, targetTime));
+      if (nextT < state.t) {
+        state.t = nextT;
+        state.trail = buildTrailUpToTime(k, nextT);
+        return;
+      }
+      if (state.t >= k.tFlight && nextT >= k.tFlight) {
+        return;
+      }
+      state.t = nextT;
+      const pt = evalAtTime(k, nextT);
+      if (!Array.isArray(state.trail) || state.trail.length === 0) {
+        state.trail = [{ x: k.x0, y: k.y0 }];
+      }
+      const last = state.trail[state.trail.length - 1];
+      if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) > 1e-4) {
+        state.trail.push({ x: pt.x, y: pt.y });
+      }
+    },
+    findClosestTimeAtScreenPos(p, width, height, view, mx, my, options) {
+      const k = computeKinematics(p || {});
+      const canvasEngine = window.LabCore.canvas;
+      const { scale, cx, cy } = canvasEngine.getCoordinateMetrics(width, height, view);
+      if (k.tFlight <= 0) {
+        const px = cx + k.x0 * scale;
+        const py = cy - k.y0 * scale;
+        const dist = Math.hypot(px - mx, py - my);
+        if (options && options.maxPixelDist && dist > options.maxPixelDist) return null;
+        return { t: 0, x: k.x0, y: k.y0, px, py, dist };
+      }
+
+      let best = null;
+      function testT(tVal) {
+        const pt = evalAtTime(k, tVal);
+        const px = cx + pt.x * scale;
+        const py = cy - pt.y * scale;
+        const dx = px - mx;
+        const dy = py - my;
+        const distSq = dx * dx + dy * dy;
+        if (!best || distSq < best.distSq) {
+          best = { t: pt.t, x: pt.x, y: pt.y, px, py, distSq };
+        }
+      }
+
+      const samples = 120;
+      for (let i = 0; i <= samples; i++) {
+        testT((k.tFlight * i) / samples);
+      }
+
+      let radiusT = (k.tFlight / samples) * 1.5;
+      for (let pass = 0; pass < 4; pass++) {
+        const centerT = best.t;
+        for (let j = -6; j <= 6; j++) {
+          testT(centerT + (radiusT * j) / 6);
+        }
+        radiusT *= 0.25;
+      }
+
+      const dist = Math.sqrt(best.distSq);
+      if (options && options.maxPixelDist && dist > options.maxPixelDist) {
+        return null;
+      }
+      return { t: best.t, x: best.x, y: best.y, px: best.px, py: best.py, dist };
+    },
+    validatePositionX(xVal, p) {
+      const k = computeKinematics(p || {});
+      if (!Number.isFinite(xVal)) return { valid: false };
+      const minX = Math.min(k.x0, k.xLand);
+      const maxX = Math.max(k.x0, k.xLand);
+      if (xVal < minX - 1e-4 || xVal > maxX + 1e-4) {
+        return { valid: false };
+      }
+      const clampedX = Math.max(minX, Math.min(maxX, xVal));
+      const t = Math.abs(k.vx) > 1e-9
+        ? Math.max(0, Math.min(k.tFlight, (clampedX - k.x0) / k.vx))
+        : 0;
+      const pt = evalAtTime(k, t);
+      return { valid: true, t: pt.t, x: pt.x, y: pt.y };
+    },
+    validatePositionY(yVal, p, currentT) {
+      const k = computeKinematics(p || {});
+      if (!Number.isFinite(yVal)) return { valid: false };
+      if (yVal < -1e-4 || yVal > k.maxH + 1e-4) {
+        return { valid: false };
+      }
+      const clampedY = Math.max(0, Math.min(k.maxH, yVal));
+      const disc = Math.max(0, k.vy * k.vy - 2 * k.g * (clampedY - k.y0));
+      const rootOffset = Math.sqrt(disc);
+      const rawRoots = [
+        (k.vy - rootOffset) / k.g,
+        (k.vy + rootOffset) / k.g
+      ];
+      const candidates = rawRoots
+        .filter(rt => rt >= -1e-4 && rt <= k.tFlight + 1e-4)
+        .map(rt => Math.max(0, Math.min(k.tFlight, rt)));
+
+      if (candidates.length === 0) return { valid: false };
+      const refT = Number.isFinite(currentT) ? currentT : 0;
+      let chosenT = candidates[0];
+      let bestDiff = Math.abs(chosenT - refT);
+      for (let i = 1; i < candidates.length; i++) {
+        const diff = Math.abs(candidates[i] - refT);
+        if (diff < bestDiff - 1e-7) {
+          bestDiff = diff;
+          chosenT = candidates[i];
+        }
+      }
+      const pt = evalAtTime(k, chosenT);
+      return { valid: true, t: pt.t, x: pt.x, y: pt.y };
+    },
+    getDefaultView(width, height, pOrList) {
+      const list = Array.isArray(pOrList) && pOrList.length > 0 ? pOrList : [pOrList || {}];
+      let minX = 0;
+      let maxX = 4;
+      let maxH = 6;
+      list.forEach(item => {
+        const k = computeKinematics(item || {});
+        if (k.x0 < minX) minX = k.x0;
+        if (k.xLand > maxX) maxX = k.xLand;
+        if (k.maxH > maxH) maxH = k.maxH;
+      });
       const bounds = {
-        minX: Math.min(0, k.x0) - 3,
-        maxX: Math.max(4, k.xLand) + 5,
+        minX: minX - 3,
+        maxX: maxX + 5,
         minY: -2,
-        maxY: Math.max(6, k.maxH) + 3
+        maxY: maxH + 3
       };
       return window.LabCore.canvas.computeAutoFramedView(width, height, bounds, {
         padLeft: 62,
@@ -95,9 +258,8 @@
         state.trail = [{ x: k.x0, y: k.y0 }];
       }
 
-      const x = k.x0 + k.vx * state.t;
-      const y = Math.max(0, k.y0 + k.vy * state.t - 0.5 * k.g * state.t * state.t);
-      state.trail.push({ x, y });
+      const pt = evalAtTime(k, state.t);
+      state.trail.push({ x: pt.x, y: pt.y });
     },
     renderBackground(ctx, width, height, view) {
       window.renderCoordinateGrid(ctx, width, height, view);
@@ -108,13 +270,19 @@
       const { scale, cx, cy } = canvasEngine.getCoordinateMetrics(width, height, view);
       const previewParams = (options && options.previewParams) || p;
       const plotColor = previewParams.plotColor || p.plotColor || "#f59e0b";
+      const isActive = !options || options.isActive !== false;
+      const drawGround = !options || options.drawGround !== false;
+      const showMarkers = options && options.showMarkers !== undefined ? options.showMarkers : isActive;
+      const showObjectLabel = options && options.showObjectLabel !== undefined ? options.showObjectLabel : isActive;
+      const hideObjectLabel = Boolean(options && options.hideObjectLabel);
+      const emphasized = Boolean(options && (options.isHovered || options.isDragging));
 
       const themeColors = window.getLabThemeColors
         ? window.getLabThemeColors()
         : { ground: "#475569", accentPoint: "#34d399" };
 
       // Highlight ground axis at y = 0
-      if (cy >= -4 && cy <= height + 4) {
+      if (drawGround && cy >= -4 && cy <= height + 4) {
         ctx.save();
         ctx.strokeStyle = themeColors.ground;
         ctx.lineWidth = 2.4;
@@ -132,16 +300,15 @@
         ctx.save();
         ctx.strokeStyle = plotColor;
         ctx.globalAlpha = alpha;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = isActive ? 2 : 1.5;
         ctx.setLineDash(dash);
         ctx.beginPath();
         const samples = 80;
         for (let i = 0; i <= samples; i++) {
           const t = (sk.tFlight * i) / samples;
-          const wx = sk.x0 + sk.vx * t;
-          const wy = Math.max(0, sk.y0 + sk.vy * t - 0.5 * sk.g * t * t);
-          const px = cx + wx * scale;
-          const py = cy - wy * scale;
+          const pt = evalAtTime(sk, t);
+          const px = cx + pt.x * scale;
+          const py = cy - pt.y * scale;
           if (i === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         }
@@ -150,66 +317,71 @@
       }
 
       // Current trajectory dashed line is always visible
-      drawPredictedArc(p, [7, 6], 0.38);
+      drawPredictedArc(p, [7, 6], isActive ? 0.38 : 0.24);
 
-      // Add lighter dashed preview line while sliders differ from committed state
       const k = computeKinematics(p);
-      const pk = computeKinematics(previewParams);
-      const hasPreviewDiff =
-        Math.abs(pk.x0 - k.x0) > 1e-6 ||
-        Math.abs(pk.y0 - k.y0) > 1e-6 ||
-        Math.abs(pk.v0 - k.v0) > 1e-6 ||
-        Math.abs(pk.angle - k.angle) > 1e-6 ||
-        Math.abs(pk.g - k.g) > 1e-6;
-      if (hasPreviewDiff) {
-        drawPredictedArc(previewParams, [3, 5], 0.28);
+
+      // Add lighter dashed preview line while sliders differ from committed state (active tab)
+      if (isActive) {
+        const pk = computeKinematics(previewParams);
+        const hasPreviewDiff =
+          Math.abs(pk.x0 - k.x0) > 1e-6 ||
+          Math.abs(pk.y0 - k.y0) > 1e-6 ||
+          Math.abs(pk.v0 - k.v0) > 1e-6 ||
+          Math.abs(pk.angle - k.angle) > 1e-6 ||
+          Math.abs(pk.g - k.g) > 1e-6;
+        if (hasPreviewDiff) {
+          drawPredictedArc(previewParams, [3, 5], 0.28);
+        }
       }
 
-      // Key Trajectory Markers on Committed Path
-      canvasEngine.renderKeyMarker(ctx, width, height, {
-        x: k.x0,
-        y: k.y0,
-        color: themeColors.accentPoint,
-        view,
-        label: window.t("physics.startMarker", {
-          x: window.formatLabFixed(k.x0, 1),
-          y: window.formatLabFixed(k.y0, 1)
-        }),
-        align: "right",
-        valign: "below"
-      });
+      // Key Trajectory Markers on Committed Path (active tab only)
+      if (showMarkers) {
+        canvasEngine.renderKeyMarker(ctx, width, height, {
+          x: k.x0,
+          y: k.y0,
+          color: themeColors.accentPoint,
+          view,
+          label: window.t("physics.startMarker", {
+            x: window.formatLabFixed(k.x0, 1),
+            y: window.formatLabFixed(k.y0, 1)
+          }),
+          align: "right",
+          valign: "below"
+        });
 
-      canvasEngine.renderKeyMarker(ctx, width, height, {
-        x: k.xPeak,
-        y: k.maxH,
-        color: themeColors.accentPoint,
-        view,
-        guideTo: { x: k.xPeak, y: 0 },
-        label: window.t("physics.maxHeightMarker", {
-          val: window.formatLabFixed(k.maxH, 2)
-        }),
-        align: "center",
-        valign: "above"
-      });
+        canvasEngine.renderKeyMarker(ctx, width, height, {
+          x: k.xPeak,
+          y: k.maxH,
+          color: themeColors.accentPoint,
+          view,
+          guideTo: { x: k.xPeak, y: 0 },
+          label: window.t("physics.maxHeightMarker", {
+            val: window.formatLabFixed(k.maxH, 2)
+          }),
+          align: "center",
+          valign: "above"
+        });
 
-      canvasEngine.renderKeyMarker(ctx, width, height, {
-        x: k.xLand,
-        y: 0,
-        color: themeColors.accentPoint,
-        view,
-        label: k.y0 > 1e-6
-          ? window.t("physics.deltaXMarker", { val: window.formatLabFixed(k.dxTotal, 2) })
-          : window.t("physics.rangeMarker", { val: window.formatLabFixed(k.dxTotal, 2) }),
-        align: "left",
-        valign: "below"
-      });
+        canvasEngine.renderKeyMarker(ctx, width, height, {
+          x: k.xLand,
+          y: 0,
+          color: themeColors.accentPoint,
+          view,
+          label: k.y0 > 1e-6
+            ? window.t("physics.deltaXMarker", { val: window.formatLabFixed(k.dxTotal, 2) })
+            : window.t("physics.rangeMarker", { val: window.formatLabFixed(k.dxTotal, 2) }),
+          align: "left",
+          valign: "below"
+        });
+      }
 
       // Solid Motion Trail
       if (state.trail && state.trail.length > 1) {
         ctx.save();
         ctx.strokeStyle = plotColor;
-        ctx.globalAlpha = 0.78;
-        ctx.lineWidth = 2.5;
+        ctx.globalAlpha = isActive ? 0.82 : 0.45;
+        ctx.lineWidth = isActive ? 2.5 : 1.9;
         ctx.beginPath();
         state.trail.forEach((pt, idx) => {
           const px = cx + pt.x * scale;
@@ -222,36 +394,49 @@
       }
 
       // Projectile Ball
-      const x = k.x0 + k.vx * state.t;
-      const y = Math.max(0, k.y0 + k.vy * state.t - 0.5 * k.g * state.t * state.t);
-      const bx = cx + x * scale;
-      const by = cy - y * scale;
+      const ptNow = evalAtTime(k, state ? state.t : 0);
+      const bx = cx + ptNow.x * scale;
+      const by = cy - ptNow.y * scale;
+      const ballRadius = !isActive ? 6 : emphasized ? 8.8 : 7.5;
 
       ctx.save();
+      ctx.globalAlpha = isActive || emphasized ? 1 : 0.86;
       ctx.fillStyle = themeColors.isLight ? "#ffffff" : "#0b1120";
       ctx.beginPath();
-      ctx.arc(bx, by, 10, 0, Math.PI * 2);
+      ctx.arc(bx, by, ballRadius + 2.5, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = plotColor;
       ctx.beginPath();
-      ctx.arc(bx, by, 7.5, 0, Math.PI * 2);
+      ctx.arc(bx, by, ballRadius, 0, Math.PI * 2);
       ctx.fill();
+
+      if (isActive && emphasized) {
+        ctx.strokeStyle = themeColors.isLight ? "rgba(15, 23, 42, 0.4)" : "rgba(255, 255, 255, 0.65)";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
       ctx.restore();
 
-      // Live Coordinate Badge on Moving Projectile
-      canvasEngine.renderMovingObjectLabel(ctx, width, height, {
-        x,
-        y,
-        color: plotColor,
-        view,
-        unit: "m"
-      });
+      // Live Coordinate Badge on Moving Projectile (active tab only)
+      if (showObjectLabel) {
+        canvasEngine.renderMovingObjectLabel(ctx, width, height, {
+          x: ptNow.x,
+          y: ptNow.y,
+          color: plotColor,
+          view,
+          unit: "m",
+          tabIndex: options && options.tabIndex,
+          hideLabel: hideObjectLabel,
+          isLabelHovered: Boolean(options && options.isLabelHovered),
+          hitRadius: ballRadius + 2.5
+        });
+      }
 
       return window.t("physics.projectileOverlay", {
-        t: state.t.toFixed(2),
-        x: window.formatLabFixed(x, 1),
-        y: window.formatLabFixed(y, 1)
+        t: ptNow.t.toFixed(2),
+        x: window.formatLabFixed(ptNow.x, 1),
+        y: window.formatLabFixed(ptNow.y, 1)
       });
     }
   });

@@ -10,19 +10,25 @@ window.registerTopic({
     { id: "m", label: "m - slope", min: -10, max: 10, step: 0.1, default: 1, unit: "" },
     { id: "b", label: "b - y-intercept", min: -10, max: 10, step: 0.1, default: 0, unit: "" }
   ],
-  getFormulaLatex(p) {
+  getGenericFormulaLatex(_p, context) {
+    return context && context.formulaStyle === "equation"
+      ? String.raw`y = mx + b`
+      : String.raw`f(x) = mx + b`;
+  },
+  getFormulaLatex(p, context) {
     const fmt = (n) => {
       const clean = Number(Number(n).toPrecision(8));
       return clean === 0 ? 0 : clean;
     };
+    const lhs = context && context.formulaStyle === "equation" ? "y" : "f(x)";
     const m = fmt(p.m);
     const b = fmt(p.b);
     if (m === 0) {
-      return String.raw`f(x) = ${b}`;
+      return String.raw`${lhs} = ${b}`;
     }
     const slopeTerm = m === 1 ? "x" : m === -1 ? "-x" : `${m}x`;
     const interceptTerm = b === 0 ? "" : ` ${b >= 0 ? "+" : "-"} ${fmt(Math.abs(b))}`;
-    return String.raw`f(x) = ${slopeTerm}${interceptTerm}`;
+    return String.raw`${lhs} = ${slopeTerm}${interceptTerm}`;
   },
   getLiveValuesHTML(p) {
     const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));

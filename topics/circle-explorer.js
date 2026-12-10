@@ -1,0 +1,454 @@
+(function () {
+  function fmtClean(n) {
+    const clean = Number(Number(n).toPrecision(8));
+    return clean === 0 ? 0 : clean;
+  }
+
+  function fixNum(n, digits) {
+    if (window.formatLabFixed) {
+      return window.formatLabFixed(n, digits !== undefined ? digits : 2);
+    }
+    const v = Math.abs(n) < 1e-9 ? 0 : n;
+    return Number(v).toFixed(digits !== undefined ? digits : 2);
+  }
+
+  function normalizeDeg(deg) {
+    if (!Number.isFinite(deg)) return 0;
+    let d = deg % 360;
+    if (d < 0) d += 360;
+    return Number(d.toFixed(2));
+  }
+
+  function angularDiffDeg(a, b) {
+    const diff = Math.abs(normalizeDeg(a) - normalizeDeg(b));
+    return Math.min(diff, 360 - diff);
+  }
+
+  function getCircleParams(p) {
+    const h = Number.isFinite(Number(p && p.h)) ? Number(p.h) : 0;
+    const k = Number.isFinite(Number(p && p.k)) ? Number(p.k) : 0;
+    const r = Number.isFinite(Number(p && p.r)) ? Math.max(0.1, Number(p.r)) : 4;
+    const pointAngle = Number.isFinite(Number(p && p.pointAngle)) ? normalizeDeg(Number(p.pointAngle)) : 45;
+    return { h, k, r, pointAngle };
+  }
+
+  function getPointOnCircle(p) {
+    const c = getCircleParams(p);
+    const rad = (c.pointAngle * Math.PI) / 180;
+    let x = c.h + c.r * Math.cos(rad);
+    let y = c.k + c.r * Math.sin(rad);
+    if (Math.abs(x) < 1e-9) x = 0;
+    if (Math.abs(y) < 1e-9) y = 0;
+    return { x, y, deg: c.pointAngle };
+  }
+
+  function snapCoord(val, zoom) {
+    const step = zoom >= 10 ? 0.005 : zoom >= 3 ? 0.02 : 0.05;
+    const snapped = Math.round(val / step) * step;
+    return Number(snapped.toFixed(4));
+  }
+
+  function formatSquareShiftTerm(varName, shift) {
+    const s = fmtClean(shift);
+    if (s === 0) return `${varName}^2`;
+    return s > 0
+      ? `(${varName} - ${s})^2`
+      : `(${varName} + ${fmtClean(Math.abs(s))})^2`;
+  }
+
+  function formatInterceptPair(axisVal, r, isXAxis) {
+    const dist = Math.abs(axisVal);
+    if (dist > r + 1e-6) {
+      return isXAxis
+        ? window.t("math.circleNoXIntercepts")
+        : window.t("math.circleNoYIntercepts");
+    }
+    const otherCenter = isXAxis ? "h" : "k";
+    return { dist, otherCenter };
+  }
+
+  function drawCircleMarkerLabel(ctx, width, height, px, py, text, color, opts) {
+    const canvasEngine = window.LabCore && window.LabCore.canvas;
+    if (!canvasEngine || typeof canvasEngine.placeNonOverlappingLabelBox !== "function") return;
+    const isLight =
+      typeof document !== "undefined" &&
+      document.documentElement.dataset.theme === "light";
+
+    ctx.save();
+    ctx.font = "600 11px monospace";
+    const textW = ctx.measureText(text).width;
+    const padX = 6;
+    const boxW = textW + padX * 2;
+    const boxH = 19;
+
+    const placed = canvasEngine.placeNonOverlappingLabelBox(width, height, px, py, boxW, boxH, {
+      align: (opts && opts.align) || "right",
+      valign: (opts && opts.valign) || "below",
+      anchorRadius: (opts && opts.anchorRadius) || 7
+    });
+
+    const r = 5;
+    ctx.beginPath();
+    ctx.moveTo(placed.lx + r, placed.ly);
+    ctx.lineTo(placed.lx + boxW - r, placed.ly);
+    ctx.quadraticCurveTo(placed.lx + boxW, placed.ly, placed.lx + boxW, placed.ly + r);
+    ctx.lineTo(placed.lx + boxW, placed.ly + boxH - r);
+    ctx.quadraticCurveTo(placed.lx + boxW, placed.ly + boxH, placed.lx + boxW - r, placed.ly + boxH);
+    ctx.lineTo(placed.lx + r, placed.ly + boxH);
+    ctx.quadraticCurveTo(placed.lx, placed.ly + boxH, placed.lx, placed.ly + boxH - r);
+    ctx.lineTo(placed.lx, placed.ly + r);
+    ctx.quadraticCurveTo(placed.lx, placed.ly, placed.lx + r, placed.ly);
+    ctx.closePath();
+
+    ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.92)" : "rgba(15, 23, 42, 0.9)";
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.72;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.globalAlpha = 0.98;
+    ctx.fillStyle = isLight ? "#0f172a" : "#e2e8f0";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, placed.lx + padX, placed.ly + boxH / 2 + 0.5);
+    ctx.restore();
+  }
+
+  window.registerTopic({
+    id: "circle-explorer",
+    categoryKey: "algebra",
+    category: "Mathematics • Algebra",
+    title: "Circle (Coordinate Geometry)",
+    defaultColor: "#38bdf8",
+    genericFormula: String.raw`(x - h)^2 + (y - k)^2 = r^2`,
+    description: "Drag center C(h; k), radius handle r, or point P(x; y) on the circle to explore (x − h)² + (y − k)² = r² and compare multiple circles.",
+    animated: false,
+    sliders: [
+      { id: "h", label: "h - center x", min: -12, max: 12, step: 0.25, default: 0, unit: "" },
+      { id: "k", label: "k - center y", min: -12, max: 12, step: 0.25, default: 0, unit: "" },
+      { id: "r", label: "r - radius", min: 0.5, max: 15, step: 0.25, default: 4, strictMin: 0.1, unit: "" },
+      { id: "pointAngle", label: "θ - point angle", min: 0, max: 360, step: 1, default: 45, strictMin: 0, strictMax: 360, unit: "°" }
+    ],
+    getDefaultView(width, height, pOrList) {
+      const list = Array.isArray(pOrList) && pOrList.length > 0 ? pOrList : [pOrList || {}];
+      let minX = -4;
+      let maxX = 4;
+      let minY = -4;
+      let maxY = 4;
+      list.forEach((item, idx) => {
+        const c = getCircleParams(item);
+        const x1 = c.h - c.r;
+        const x2 = c.h + c.r;
+        const y1 = c.k - c.r;
+        const y2 = c.k + c.r;
+        if (idx === 0) {
+          minX = x1; maxX = x2; minY = y1; maxY = y2;
+        } else {
+          minX = Math.min(minX, x1);
+          maxX = Math.max(maxX, x2);
+          minY = Math.min(minY, y1);
+          maxY = Math.max(maxY, y2);
+        }
+      });
+      const pad = Math.max(1.5, Math.max(maxX - minX, maxY - minY) * 0.15);
+      return window.LabCore.canvas.computeAutoFramedView(
+        width,
+        height,
+        {
+          minX: minX - pad,
+          maxX: maxX + pad,
+          minY: minY - pad,
+          maxY: maxY + pad
+        },
+        { minSpan: 8 }
+      );
+    },
+    getFormulaLatex(p) {
+      const c = getCircleParams(p);
+      const xTerm = formatSquareShiftTerm("x", c.h);
+      const yTerm = formatSquareShiftTerm("y", c.k);
+      return String.raw`${xTerm} + ${yTerm} = ${fmtClean(c.r)}^2`;
+    },
+    getLiveValuesHTML(p) {
+      const c = getCircleParams(p);
+      const pt = getPointOnCircle(p);
+      const diam = c.r * 2;
+      const circ = 2 * Math.PI * c.r;
+      const area = Math.PI * c.r * c.r;
+
+      let xIntLine = window.t("math.circleNoXIntercepts");
+      if (Math.abs(c.k) < c.r - 1e-6) {
+        const dx = Math.sqrt(Math.max(0, c.r * c.r - c.k * c.k));
+        xIntLine = window.t("math.circleXInterceptsTwo", {
+          x1: fixNum(c.h - dx),
+          x2: fixNum(c.h + dx)
+        });
+      } else if (Math.abs(Math.abs(c.k) - c.r) <= 1e-6) {
+        xIntLine = window.t("math.circleXInterceptOne", { x: fixNum(c.h) });
+      }
+
+      let yIntLine = window.t("math.circleNoYIntercepts");
+      if (Math.abs(c.h) < c.r - 1e-6) {
+        const dy = Math.sqrt(Math.max(0, c.r * c.r - c.h * c.h));
+        yIntLine = window.t("math.circleYInterceptsTwo", {
+          y1: fixNum(c.k - dy),
+          y2: fixNum(c.k + dy)
+        });
+      } else if (Math.abs(Math.abs(c.h) - c.r) <= 1e-6) {
+        yIntLine = window.t("math.circleYInterceptOne", { y: fixNum(c.k) });
+      }
+
+      return [
+        window.t("math.circleCenter", { h: fixNum(c.h), k: fixNum(c.k) }),
+        window.t("math.circleRadiusDiameter", { r: fixNum(c.r), d: fixNum(diam) }),
+        window.t("math.circleCircumferenceArea", { c: fixNum(circ), area: fixNum(area) }),
+        window.t("math.circlePointOn", { x: fixNum(pt.x), y: fixNum(pt.y), deg: fixNum(pt.deg, 1) }),
+        xIntLine,
+        yIntLine
+      ].join("<br>");
+    },
+    getInteractiveHandles(p) {
+      const c = getCircleParams(p);
+      const pt = getPointOnCircle(p);
+      return [
+        { id: "point", x: pt.x, y: pt.y, hitRadius: 16, editableLabel: true },
+        { id: "center", x: c.h, y: c.k, hitRadius: 14, editableLabel: false },
+        { id: "radius", x: c.h + c.r, y: c.k, hitRadius: 13, editableLabel: false }
+      ];
+    },
+    dragInteractiveHandle(handleId, worldX, worldY, p, view) {
+      const zoom = view && Number.isFinite(view.zoom) ? view.zoom : 1;
+      const c = getCircleParams(p);
+      if (handleId === "center") {
+        p.h = snapCoord(worldX, zoom);
+        p.k = snapCoord(worldY, zoom);
+        return { paramsChanged: true };
+      }
+      if (handleId === "radius") {
+        const nextR = Math.max(0.1, Math.hypot(worldX - c.h, worldY - c.k));
+        p.r = Math.max(0.1, snapCoord(nextR, zoom));
+        return { paramsChanged: true };
+      }
+      if (handleId === "point") {
+        if (Math.hypot(worldX - c.h, worldY - c.k) > 1e-6) {
+          const rawDeg = (Math.atan2(worldY - c.k, worldX - c.h) * 180) / Math.PI;
+          p.pointAngle = Math.round(normalizeDeg(rawDeg) * 10) / 10;
+          return { paramsChanged: true };
+        }
+      }
+      return { paramsChanged: false };
+    },
+    snapToInteractiveCurve(worldX, worldY, p, view, maxPixelDist) {
+      const c = getCircleParams(p);
+      const scale = 32 * (view && Number.isFinite(view.zoom) ? view.zoom : 1);
+      const d = Math.hypot(worldX - c.h, worldY - c.k);
+      if (d < 1e-6) return null;
+      const pixDist = Math.abs(d - c.r) * scale;
+      if (maxPixelDist !== undefined && pixDist > maxPixelDist) return null;
+      const rawDeg = (Math.atan2(worldY - c.k, worldX - c.h) * 180) / Math.PI;
+      const deg = Math.round(normalizeDeg(rawDeg) * 10) / 10;
+      const rad = (deg * Math.PI) / 180;
+      return {
+        handleId: "point",
+        x: c.h + c.r * Math.cos(rad),
+        y: c.k + c.r * Math.sin(rad),
+        deg,
+        dist: pixDist
+      };
+    },
+    getEditableHandleCoords(p) {
+      const pt = getPointOnCircle(p);
+      return { x: pt.x, y: pt.y };
+    },
+    validateHandleX(xVal, p) {
+      const c = getCircleParams(p);
+      if (!Number.isFinite(xVal)) return { valid: false };
+      if (Math.abs(xVal - c.h) > c.r + 1e-4) return { valid: false };
+      const dx = Math.max(-c.r, Math.min(c.r, xVal - c.h));
+      const dyAbs = Math.sqrt(Math.max(0, c.r * c.r - dx * dx));
+      const degUp = normalizeDeg((Math.atan2(dyAbs, dx) * 180) / Math.PI);
+      const degDown = normalizeDeg((Math.atan2(-dyAbs, dx) * 180) / Math.PI);
+      const chosen = angularDiffDeg(degUp, c.pointAngle) <= angularDiffDeg(degDown, c.pointAngle)
+        ? degUp
+        : degDown;
+      p.pointAngle = chosen;
+      const pt = getPointOnCircle(p);
+      return { valid: true, x: pt.x, y: pt.y, paramsChanged: true };
+    },
+    validateHandleY(yVal, p) {
+      const c = getCircleParams(p);
+      if (!Number.isFinite(yVal)) return { valid: false };
+      if (Math.abs(yVal - c.k) > c.r + 1e-4) return { valid: false };
+      const dy = Math.max(-c.r, Math.min(c.r, yVal - c.k));
+      const dxAbs = Math.sqrt(Math.max(0, c.r * c.r - dy * dy));
+      const degRight = normalizeDeg((Math.atan2(dy, dxAbs) * 180) / Math.PI);
+      const degLeft = normalizeDeg((Math.atan2(dy, -dxAbs) * 180) / Math.PI);
+      const chosen = angularDiffDeg(degRight, c.pointAngle) <= angularDiffDeg(degLeft, c.pointAngle)
+        ? degRight
+        : degLeft;
+      p.pointAngle = chosen;
+      const pt = getPointOnCircle(p);
+      return { valid: true, x: pt.x, y: pt.y, paramsChanged: true };
+    },
+    renderBackground(ctx, width, height, view) {
+      if (window.renderCoordinateGrid) {
+        window.renderCoordinateGrid(ctx, width, height, view, true);
+      }
+    },
+    renderCurve(ctx, width, height, p, options) {
+      const view = options && options.view;
+      const metrics = window.getCoordinateMetrics
+        ? window.getCoordinateMetrics(width, height, view)
+        : { scale: 32, cx: width / 2, cy: height / 2 };
+      const { scale, cx, cy } = metrics;
+      const isActive = !options || options.isActive !== false;
+      const hoveredHandleId = options && options.hoveredHandleId;
+      const draggingHandleId = options && options.draggingHandleId;
+      const plotColor = (p && p.plotColor) || "#38bdf8";
+      const isLight =
+        typeof document !== "undefined" &&
+        document.documentElement.dataset.theme === "light";
+
+      const c = getCircleParams(p);
+      const pt = getPointOnCircle(p);
+
+      const centerPx = cx + c.h * scale;
+      const centerPy = cy - c.k * scale;
+      const radiusPx = c.r * scale;
+      const pointPx = cx + pt.x * scale;
+      const pointPy = cy - pt.y * scale;
+      const gripPx = cx + (c.h + c.r) * scale;
+      const gripPy = centerPy;
+
+      // Subtle translucent interior wash for active circle
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(centerPx, centerPy, radiusPx, 0, Math.PI * 2);
+      if (isActive) {
+        ctx.fillStyle = plotColor;
+        ctx.globalAlpha = isLight ? 0.06 : 0.08;
+        ctx.fill();
+      }
+      ctx.strokeStyle = plotColor;
+      ctx.globalAlpha = isActive ? 1 : 0.74;
+      ctx.lineWidth = isActive ? 3 : 2.1;
+      ctx.stroke();
+      ctx.restore();
+
+      if (isActive) {
+        // Dashed radius line from C to P(x; y) and subtle guide to east radius grip
+        ctx.save();
+        ctx.strokeStyle = plotColor;
+        ctx.globalAlpha = 0.52;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(centerPx, centerPy);
+        ctx.lineTo(pointPx, pointPy);
+        ctx.stroke();
+
+        ctx.globalAlpha = 0.25;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(centerPx, centerPy);
+        ctx.lineTo(gripPx, gripPy);
+        ctx.stroke();
+        ctx.restore();
+
+        // Midpoint radius label along C -> P when segment is wide enough
+        if (radiusPx >= 56) {
+          const midPx = (centerPx + pointPx) / 2;
+          const midPy = (centerPy + pointPy) / 2;
+          drawCircleMarkerLabel(
+            ctx,
+            width,
+            height,
+            midPx,
+            midPy,
+            `r = ${fixNum(c.r)}`,
+            plotColor,
+            { align: "center", valign: "above", anchorRadius: 4 }
+          );
+        }
+
+        // Radius resize square handle at (h + r, k)
+        const rEmph = hoveredHandleId === "radius" || draggingHandleId === "radius";
+        const rSize = rEmph ? 11 : 9;
+        ctx.save();
+        ctx.fillStyle = isLight ? "#ffffff" : "#0b1120";
+        ctx.strokeStyle = plotColor;
+        ctx.lineWidth = rEmph ? 2.4 : 1.8;
+        ctx.fillRect(gripPx - rSize / 2, gripPy - rSize / 2, rSize, rSize);
+        ctx.strokeRect(gripPx - rSize / 2, gripPy - rSize / 2, rSize, rSize);
+        ctx.restore();
+      }
+
+      // Center handle C(h; k)
+      const cEmph = isActive && (hoveredHandleId === "center" || draggingHandleId === "center");
+      const cRad = cEmph ? 7.2 : isActive ? 5.6 : 4.2;
+      ctx.save();
+      ctx.globalAlpha = isActive || cEmph ? 1 : 0.78;
+      ctx.fillStyle = isLight ? "#ffffff" : "#0b1120";
+      ctx.beginPath();
+      ctx.arc(centerPx, centerPy, cRad + 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = plotColor;
+      ctx.lineWidth = cEmph ? 2.4 : 1.9;
+      ctx.beginPath();
+      ctx.arc(centerPx, centerPy, cRad, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = plotColor;
+      ctx.beginPath();
+      ctx.arc(centerPx, centerPy, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (isActive) {
+        drawCircleMarkerLabel(
+          ctx,
+          width,
+          height,
+          centerPx,
+          centerPy,
+          `C(${fixNum(c.h)}; ${fixNum(c.k)})`,
+          plotColor,
+          { align: "center", valign: "below", anchorRadius: cRad + 2 }
+        );
+      }
+
+      // Draggable perimeter point P(x; y) with inline editable pill
+      if (window.renderCurvePoint) {
+        window.renderCurvePoint(ctx, width, height, {
+          x: pt.x,
+          y: pt.y,
+          color: plotColor,
+          isActive,
+          isHovered: hoveredHandleId === "point",
+          isDragging: draggingHandleId === "point",
+          isLabelHovered: Boolean(options && options.isLabelHovered),
+          hideLabel: Boolean(options && options.hideLabel),
+          tabIndex: options && options.tabIndex,
+          view
+        });
+      }
+
+      return window.t("math.circleOverlay", {
+        h: fixNum(c.h),
+        k: fixNum(c.k),
+        r: fixNum(c.r),
+        x: fixNum(pt.x),
+        y: fixNum(pt.y)
+      });
+    },
+    render(ctx, width, height, p, _simState, view) {
+      this.renderBackground(ctx, width, height, view);
+      return this.renderCurve(ctx, width, height, p, {
+        isActive: true,
+        multi: false,
+        view
+      });
+    }
+  });
+})();
