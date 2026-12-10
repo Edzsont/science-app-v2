@@ -4,6 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Interactive 2D math and physics simulation lab with KaTeX formulas, multi-tab graphing, and scientific calculator." />
   <title data-i18n="app.pageTitle">Math & Physics Interactive Lab</title>
   <link rel="stylesheet" href="style.css" />
   <!-- KaTeX for crisp math rendering -->
@@ -131,7 +132,7 @@
     <div id="calculatorDrawer" class="calc-drawer hidden">
       <div class="calc-header">
         <span data-i18n="ui.calcTitle">Scientific Calculator</span>
-        <button id="closeCalcBtn" class="icon-btn">&times;</button>
+        <button id="closeCalcBtn" class="icon-btn" aria-label="Close calculator" data-i18n-aria="ui.closeCalcAria">&times;</button>
       </div>
       <div class="calc-body">
         <div id="calcHistory" class="calc-history"></div>
@@ -186,6 +187,12 @@
   <script src="i18n.js"></script>
   <script src="locales/en.js"></script>
   <script src="locales/hu.js"></script>
+
+  <!-- Core Modules -->
+  <script src="core/lab-utils.js"></script>
+  <script src="core/canvas-engine.js"></script>
+  <script src="core/point-editor.js"></script>
+  <script src="core/calc-drawer.js"></script>
 
   <!-- Load Topics (Add new topic scripts here!) -->
   <script src="topics/linear-explorer.js"></script>

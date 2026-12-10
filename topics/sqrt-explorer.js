@@ -49,46 +49,54 @@ window.registerTopic({
     p._lastA = p.a;
   },
   getFormulaLatex(p) {
-    const effA = p.a === 0 ? 0 : p.a;
-    const coeffA = effA === 1 ? "" : effA === -1 ? "-" : `${Number(effA.toPrecision(8))}`;
+    const fmt = (n) => {
+      if (window.formatLabNum) return window.formatLabNum(n);
+      const clean = Number(Number(n).toPrecision(8));
+      return clean === 0 ? 0 : clean;
+    };
+    const effA = fmt(p.a);
+    const b = fmt(p.b);
+    const c = fmt(p.c);
+    const coeffA = effA === 1 ? "" : effA === -1 ? "-" : `${effA}`;
     const xTerm = p.signX === -1 ? "-x" : "x";
-    const signB = p.b >= 0 ? "+" : "-";
-    const signC = p.c >= 0 ? "+" : "-";
-    const inner = p.b === 0 ? xTerm : `${xTerm} ${signB} ${Math.abs(p.b)}`;
-    const outer = p.c === 0 ? "" : ` ${signC} ${Math.abs(p.c)}`;
+    const signB = b >= 0 ? "+" : "-";
+    const signC = c >= 0 ? "+" : "-";
+    const inner = b === 0 ? xTerm : `${xTerm} ${signB} ${fmt(Math.abs(b))}`;
+    const outer = c === 0 ? "" : ` ${signC} ${fmt(Math.abs(c))}`;
     return String.raw`f(x) = ${coeffA}\sqrt{${inner}}${outer}`;
   },
   getLiveValuesHTML(p) {
+    const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
     const effA = p.a;
     const startX = -p.b / p.signX;
     const startY = p.c;
 
     const domainText = p.signX > 0
-      ? `[${startX.toFixed(2)}, +∞)`
-      : `(-∞, ${startX.toFixed(2)}]`;
+      ? `[${fix(startX)}, +∞)`
+      : `(-∞, ${fix(startX)}]`;
 
     const rangeText = effA > 0
-      ? `[${startY.toFixed(2)}, +∞)`
+      ? `[${fix(startY)}, +∞)`
       : effA < 0
-      ? `(-∞, ${startY.toFixed(2)}]`
-      : `{${startY.toFixed(2)}}`;
+      ? `(-∞, ${fix(startY)}]`
+      : `{${fix(startY)}}`;
 
     let xInterceptText = window.t("math.noXIntercept");
     if (Math.abs(effA) >= 1e-6) {
       const target = -p.c / effA;
       if (target >= 0) {
         const xInt = (target * target - p.b) / p.signX;
-        xInterceptText = window.t("math.xIntercept", { x: xInt.toFixed(2) });
+        xInterceptText = window.t("math.xIntercept", { x: fix(xInt) });
       }
     } else if (Math.abs(p.c) < 1e-6) {
       xInterceptText = window.t("math.allXInDomain", { domain: domainText });
     }
 
     const yInterceptText = p.b >= 0
-      ? window.t("math.yIntercept", { y: (effA * Math.sqrt(p.b) + p.c).toFixed(2) })
+      ? window.t("math.yIntercept", { y: fix(effA * Math.sqrt(p.b) + p.c) })
       : window.t("math.noRealYInterceptSqrt");
 
-    return `${window.t("math.endpoint", { x: startX.toFixed(2), y: startY.toFixed(2) })}<br>` +
+    return `${window.t("math.endpoint", { x: fix(startX), y: fix(startY) })}<br>` +
            `${window.t("math.domain", { val: domainText })}<br>` +
            `${window.t("math.range", { val: rangeText })}<br>` +
            `${xInterceptText}<br>${yInterceptText}`;
@@ -139,27 +147,7 @@ window.registerTopic({
   renderBackground(ctx, width, height, view) {
     if (window.renderCoordinateGrid) {
       window.renderCoordinateGrid(ctx, width, height, view, true);
-      return;
     }
-    const scale = 32;
-    const cx = width / 2;
-    const cy = height / 2;
-    const themeColors = window.getLabThemeColors
-      ? window.getLabThemeColors()
-      : { grid: "#1e293b", axes: "#64748b", ticks: "#64748b" };
-
-    ctx.strokeStyle = themeColors.grid;
-    ctx.lineWidth = 1;
-    for (let x = cx % scale; x < width; x += scale) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
-    }
-    for (let y = cy % scale; y < height; y += scale) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
-    }
-    ctx.strokeStyle = themeColors.axes;
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(width, cy); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, height); ctx.stroke();
   },
   renderCurve(ctx, width, height, p, options) {
     const effA = p.a;
@@ -250,11 +238,12 @@ window.registerTopic({
       });
     }
 
+    const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
     const dirSymbol = p.signX > 0 ? "≥" : "≤";
     return window.t("math.pointWithDomain", {
-      x: tx.toFixed(2),
-      y: ty.toFixed(2),
-      domain: `x ${dirSymbol} ${startX.toFixed(2)}`
+      x: fix(tx),
+      y: fix(ty),
+      domain: `x ${dirSymbol} ${fix(startX)}`
     });
   },
   render(ctx, width, height, p, _simState, view) {

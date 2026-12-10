@@ -35,18 +35,19 @@
       return T.formatWaveLatex(String.raw`\tan`, p);
     },
     getLiveValuesHTML(p) {
+      const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
       const omega = T.getOmega(p);
       const periodText = Math.abs(omega) >= 1e-6
-        ? window.t("math.period", { T: (Math.PI / Math.abs(omega)).toFixed(2) })
+        ? window.t("math.period", { T: fix(Math.PI / Math.abs(omega)) })
         : window.t("math.constantOmegaZero");
       const asymText = Math.abs(omega) >= 1e-6
         ? window.t("math.tanAsymptotes", {
-            x0: ((Math.PI / 2 - p.phi) / omega).toFixed(2),
-            step: (Math.PI / Math.abs(omega)).toFixed(2)
+            x0: fix((Math.PI / 2 - p.phi) / omega),
+            step: fix(Math.PI / Math.abs(omega))
           })
         : (Math.abs(Math.cos(p.phi)) < 1e-4 ? window.t("math.tanUndefinedEverywhere") : window.t("math.noAsymptotes"));
-      const rangeVal = Math.abs(p.A) >= 1e-6 ? "(-∞, +∞)" : `{${p.c.toFixed(2)}}`;
-      return `${window.t("math.scaleA", { val: p.A.toFixed(2) })}<br>` +
+      const rangeVal = Math.abs(p.A) >= 1e-6 ? "(-∞, +∞)" : `{${fix(p.c)}}`;
+      return `${window.t("math.scaleA", { val: fix(p.A) })}<br>` +
              `${T.formatFreqSummary(p)}<br>` +
              `${periodText}<br>` +
              `${asymText}<br>` +
@@ -129,10 +130,13 @@
       ctx.globalAlpha = isActive ? 1 : 0.82;
       ctx.beginPath();
 
+      const pxStep = window.LabCore && window.LabCore.canvas
+        ? window.LabCore.canvas.getWavePixelStep(omega, scale)
+        : 1.5;
       let started = false;
       let prevBranch = null;
       let prevPy = null;
-      for (let px = 0; px <= width; px += 1.5) {
+      for (let px = 0; px <= width; px += pxStep) {
         const x = (px - cx) / scale;
         const arg = omega * x + p.phi;
         if (Math.abs(Math.cos(arg)) < 1e-3) {
@@ -177,7 +181,8 @@
         });
       }
 
-      return window.t("math.pointReadout", { x: tx.toFixed(2), y: ty.toFixed(2) });
+      const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
+      return window.t("math.pointReadout", { x: fix(tx), y: fix(ty) });
     },
     render(ctx, width, height, p, _simState, view) {
       this.renderBackground(ctx, width, height, view);

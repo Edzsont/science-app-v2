@@ -31,25 +31,26 @@ window.registerTopic({
     return String.raw`f(x) = ${coeffA}\log_{${d}}(${inner})${outer}`;
   },
   getLiveValuesHTML(p) {
+    const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
     const vx = -p.b;
     const d = Math.max(1e-4, p.d);
     if (Math.abs(d - 1) < 1e-6) {
       return `${window.t("math.undefinedBaseOne")}<br>${window.t("math.logBaseOneReq")}`;
     }
-    const rangeText = Math.abs(p.a) >= 1e-6 ? "(-∞, +∞)" : `{${p.c.toFixed(2)}}`;
+    const rangeText = Math.abs(p.a) >= 1e-6 ? "(-∞, +∞)" : `{${fix(p.c)}}`;
     let xIntText = window.t("math.noXIntercept");
     if (Math.abs(p.a) >= 1e-6) {
       const xInt = Math.pow(d, -p.c / p.a) - p.b;
-      xIntText = window.t("math.xIntercept", { x: xInt.toFixed(2) });
+      xIntText = window.t("math.xIntercept", { x: fix(xInt) });
     } else if (Math.abs(p.c) < 1e-6) {
-      xIntText = window.t("math.xInterceptRangeAll", { vx: vx.toFixed(2) });
+      xIntText = window.t("math.xInterceptRangeAll", { vx: fix(vx) });
     }
     const yIntText = p.b > 1e-9
-      ? window.t("math.yIntercept", { y: (p.a * (Math.log(p.b) / Math.log(d)) + p.c).toFixed(2) })
+      ? window.t("math.yIntercept", { y: fix(p.a * (Math.log(p.b) / Math.log(d)) + p.c) })
       : window.t("math.noRealYIntercept");
 
-    return `${window.t("math.verticalAsymptote", { x: vx.toFixed(2) })}<br>` +
-           `${window.t("math.domain", { val: `(${vx.toFixed(2)}, +∞)` })}<br>` +
+    return `${window.t("math.verticalAsymptote", { x: fix(vx) })}<br>` +
+           `${window.t("math.domain", { val: `(${fix(vx)}, +∞)` })}<br>` +
            `${window.t("math.range", { val: rangeText })}<br>` +
            `${xIntText}<br>${yIntText}`;
   },
@@ -164,10 +165,11 @@ window.registerTopic({
       });
     }
 
+    const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
     return window.t("math.pointWithDomain", {
-      x: tx.toFixed(2),
-      y: ty.toFixed(2),
-      domain: `x > ${(-p.b).toFixed(2)}`
+      x: fix(tx),
+      y: fix(ty),
+      domain: `x > ${fix(-p.b)}`
     });
   },
   render(ctx, width, height, p, _simState, view) {

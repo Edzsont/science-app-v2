@@ -1,7 +1,15 @@
 (function () {
   function fmt(n) {
+    if (window.formatLabNum) return window.formatLabNum(n);
     const clean = Number(Number(n).toPrecision(8));
     return clean === 0 ? 0 : clean;
+  }
+
+  function fix(n, digits) {
+    if (window.formatLabFixed) return window.formatLabFixed(n, digits);
+    const d = digits === undefined ? 2 : digits;
+    const val = Math.abs(n) < Math.pow(10, -d) * 0.5 ? 0 : n;
+    return Number(val).toFixed(d);
   }
 
   function getOmega(p) {
@@ -118,11 +126,11 @@
     const omega = getOmega(p);
     const fVal = omega / (2 * Math.PI);
     const freqLine = window.t
-      ? window.t("math.freqSummary", { omega: omega.toFixed(2), f: fVal.toFixed(3) })
-      : `ω = ${omega.toFixed(2)} rad, f = ${fVal.toFixed(3)} Hz`;
+      ? window.t("math.freqSummary", { omega: fix(omega, 2), f: fix(fVal, 3) })
+      : `ω = ${fix(omega, 2)} rad, f = ${fix(fVal, 3)} Hz`;
     const phaseLine = window.t
-      ? window.t("math.phaseRad", { phi: Number(p.phi).toFixed(2) })
-      : `Phase: φ = ${Number(p.phi).toFixed(2)} rad`;
+      ? window.t("math.phaseRad", { phi: fix(p.phi, 2) })
+      : `Phase: φ = ${fix(p.phi, 2)} rad`;
     return `${freqLine}<br>${phaseLine}`;
   }
 

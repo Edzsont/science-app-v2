@@ -19,15 +19,16 @@
       return T.formatWaveLatex(String.raw`\cos`, p);
     },
     getLiveValuesHTML(p) {
+      const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
       const omega = T.getOmega(p);
       const amp = Math.abs(p.A);
       const periodText = Math.abs(omega) >= 1e-6
-        ? window.t("math.period", { T: ((2 * Math.PI) / Math.abs(omega)).toFixed(2) })
+        ? window.t("math.period", { T: fix((2 * Math.PI) / Math.abs(omega)) })
         : window.t("math.constantOmegaZero");
-      return `${window.t("math.amplitude", { val: amp.toFixed(2) })}<br>` +
+      return `${window.t("math.amplitude", { val: fix(amp) })}<br>` +
              `${T.formatFreqSummary(p)}<br>` +
              `${periodText}<br>` +
-             `${window.t("math.range", { val: `[${(p.c - amp).toFixed(2)}, ${(p.c + amp).toFixed(2)}]` })}`;
+             `${window.t("math.range", { val: `[${fix(p.c - amp)}, ${fix(p.c + amp)}]` })}`;
     },
     getDefaultTrackerX(p) {
       return T.getDefaultWaveTrackerX(p);
@@ -80,12 +81,15 @@
       const isDragging = Boolean(options && options.isDragging);
       const plotColor = p.plotColor || "#38bdf8";
 
+      const pxStep = window.LabCore && window.LabCore.canvas
+        ? window.LabCore.canvas.getWavePixelStep(T.getOmega(p), scale)
+        : 1.5;
       ctx.save();
       ctx.strokeStyle = plotColor;
       ctx.lineWidth = isActive ? 3 : 2.5;
       ctx.globalAlpha = isActive ? 1 : 0.82;
       ctx.beginPath();
-      for (let px = 0; px <= width; px += 1.5) {
+      for (let px = 0; px <= width; px += pxStep) {
         const x = (px - cx) / scale;
         const y = this.evaluateAtX(x, p);
         const py = Math.max(-10000, Math.min(height + 10000, cy - y * scale));
@@ -115,7 +119,8 @@
         });
       }
 
-      return window.t("math.pointReadout", { x: tx.toFixed(2), y: ty.toFixed(2) });
+      const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
+      return window.t("math.pointReadout", { x: fix(tx), y: fix(ty) });
     },
     render(ctx, width, height, p, _simState, view) {
       this.renderBackground(ctx, width, height, view);

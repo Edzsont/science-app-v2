@@ -19,14 +19,15 @@
       return T.formatWaveLatex(String.raw`\arctan`, p);
     },
     getLiveValuesHTML(p) {
+      const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
       const halfRange = Math.abs(p.A) * (Math.PI / 2);
       const low = p.c - halfRange;
       const high = p.c + halfRange;
       const asymText = Math.abs(p.A) >= 1e-6
-        ? window.t("math.horizAsymptotesTwo", { low: low.toFixed(2), high: high.toFixed(2) })
-        : window.t("math.constantLineY", { y: p.c.toFixed(2) });
-      const rangeVal = Math.abs(p.A) >= 1e-6 ? `(${low.toFixed(2)}, ${high.toFixed(2)})` : `{${p.c.toFixed(2)}}`;
-      return `${window.t("math.scaleA", { val: p.A.toFixed(2) })}<br>` +
+        ? window.t("math.horizAsymptotesTwo", { low: fix(low), high: fix(high) })
+        : window.t("math.constantLineY", { y: fix(p.c) });
+      const rangeVal = Math.abs(p.A) >= 1e-6 ? `(${fix(low)}, ${fix(high)})` : `{${fix(p.c)}}`;
+      return `${window.t("math.scaleA", { val: fix(p.A) })}<br>` +
              `${T.formatFreqSummary(p)}<br>` +
              `${window.t("math.domain", { val: "(-∞, +∞)" })}<br>` +
              `${window.t("math.range", { val: rangeVal })}<br>` +
@@ -124,7 +125,8 @@
         });
       }
 
-      return window.t("math.pointReadout", { x: tx.toFixed(2), y: ty.toFixed(2) });
+      const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
+      return window.t("math.pointReadout", { x: fix(tx), y: fix(ty) });
     },
     render(ctx, width, height, p, _simState, view) {
       this.renderBackground(ctx, width, height, view);

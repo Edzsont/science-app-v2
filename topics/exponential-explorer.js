@@ -31,6 +31,7 @@ window.registerTopic({
     return String.raw`f(x) = ${coeffA}${d}^{${expStr}}${outer}`;
   },
   getLiveValuesHTML(p) {
+    const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
     const d = Math.max(1e-4, p.d);
     let behavior = window.t("math.expConstant");
     if (Math.abs(p.a) >= 1e-6 && Math.abs(d - 1) >= 1e-6) {
@@ -38,24 +39,24 @@ window.registerTopic({
       behavior = growing ? window.t("math.expGrowth") : window.t("math.expDecay");
     }
     const rangeText = p.a > 1e-6
-      ? `(${p.c.toFixed(2)}, +∞)`
+      ? `(${fix(p.c)}, +∞)`
       : p.a < -1e-6
-      ? `(-∞, ${p.c.toFixed(2)})`
-      : `{${p.c.toFixed(2)}}`;
+      ? `(-∞, ${fix(p.c)})`
+      : `{${fix(p.c)}}`;
 
     let xIntText = window.t("math.noXIntercept");
     if (Math.abs(p.a) >= 1e-6 && Math.abs(d - 1) >= 1e-6 && -p.c / p.a > 1e-12) {
       const xInt = Math.log(-p.c / p.a) / Math.log(d) - p.b;
-      xIntText = window.t("math.xIntercept", { x: xInt.toFixed(2) });
+      xIntText = window.t("math.xIntercept", { x: fix(xInt) });
     }
     const yInt = p.a * Math.pow(d, p.b) + p.c;
 
-    return `${window.t("math.horizontalAsymptote", { y: p.c.toFixed(2) })}<br>` +
+    return `${window.t("math.horizontalAsymptote", { y: fix(p.c) })}<br>` +
            `${window.t("math.domain", { val: "(-∞, +∞)" })}<br>` +
            `${window.t("math.range", { val: rangeText })}<br>` +
            `${behavior}<br>` +
            `${xIntText}<br>` +
-           `${window.t("math.yIntercept", { y: yInt.toFixed(2) })}`;
+           `${window.t("math.yIntercept", { y: fix(yInt) })}`;
   },
   getDefaultTrackerX(p) {
     return -p.b;
@@ -147,7 +148,8 @@ window.registerTopic({
       });
     }
 
-    return window.t("math.pointReadout", { x: tx.toFixed(2), y: ty.toFixed(2) });
+    const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
+    return window.t("math.pointReadout", { x: fix(tx), y: fix(ty) });
   },
   render(ctx, width, height, p, _simState, view) {
     this.renderBackground(ctx, width, height, view);

@@ -21,7 +21,12 @@ An interactive, zero-build-step vanilla HTML, CSS, and JavaScript web applicatio
 .
 ├── index.html                   # 3-column layout, KaTeX/Math.js CDNs, i18n + topic script loading
 ├── style.css                    # Light/dark CSS variables, topbar, sidebar, canvas overlays, inspector
-├── app.js                       # Core canvas loop, zoom/pan, multi-tab state, inline point editor, i18n wiring
+├── app.js                       # Thin orchestrator: topic switching, on-demand render scheduler, zoom/pan, tabs
+├── core/
+│   ├── lab-utils.js             # Shared formatting (formatLabNum/formatLabFixed), KaTeX caching, theme colors
+│   ├── canvas-engine.js         # Bounded grid rendering, asymptotes, curve point badges, adaptive wave sampling
+│   ├── point-editor.js          # Inline (x; y) coordinate editor with safe-coordinate and auto-centering guards
+│   └── calc-drawer.js           # Collapsible Math.js scientific calculator drawer & clickable history
 ├── i18n.js                      # Localization engine (LabI18n, t(key, vars), DOM binding, browser detection)
 ├── locales/
 │   ├── en.js                    # English dictionary (default fallback)
@@ -98,4 +103,5 @@ Then open `http://localhost:3000`.
 - **Multi-Tab Graphing & Zoom/Pan (`6697b92`, `759907f`)**: Added simultaneous multi-tab curve plotting, clickable canvas formula badges, zoom/pan controls, and inspector layout refinements.
 - **Draggable Points & Inline Coordinate Editor (`b5a990d`, `51fd793`, `83d4913`, `743eeef`, `13ac9ed`)**: Added curve-colored draggable points with `(x; y)` labels, inline coordinate editing with offscreen-only auto-centering, vertex-form quadratic parameter-delta tracking, and Parameters `Reset` button.
 - **15-Topic Expansion & Unified Trig Controls (`6292f3a`)**: Added 11 new math explorers (Linear, n-th Polynomial, Reciprocal, Exponential, Logarithmic, Sine, Cosine, Tangent, Arcsine, Arccosine, Arctangent), collapsible sidebar family submenus, shared asymptote rendering, `A` amplitude/scale, lowercase phase `φ`, and `ω | f` frequency switching.
-- **Multi-Language Support (`i18n`)**: Extracted all UI, topic, parameter, live mathematical/physical, and canvas overlay strings into `i18n.js` + `locales/en.js` & `locales/hu.js` with a compact topbar language selector and `mathPhysicsLab.lang` persistence.
+- **Multi-Language Support (`i18n`) (`349b832`)**: Extracted all UI, topic, parameter, live mathematical/physical, and canvas overlay strings into `i18n.js` + `locales/en.js` & `locales/hu.js` with a compact topbar language selector and `mathPhysicsLab.lang` persistence.
+- **Core Modularization, Rendering & Math Audit**: Split `app.js` into modular `core/` engines (`lab-utils.js`, `canvas-engine.js`, `point-editor.js`, `calc-drawer.js`); switched static graphs and paused simulations to on-demand dirty-flag rendering (`requestRender`) with KaTeX formula caching, `ResizeObserver` sizing, and `Escape` shortcuts; fixed paused Lorentz Force spawn centering, `-0.00` formatting, extreme-coordinate grid loop safety, high-frequency wave aliasing, and `arcsin`/`arccos` endpoint smoothness.

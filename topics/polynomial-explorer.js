@@ -41,25 +41,26 @@ window.registerTopic({
     return String.raw`f(x) = ${coeffA}${baseTerm}${outer}`;
   },
   getLiveValuesHTML(p) {
+    const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
     const n = Math.max(1, Math.round(p.n));
     const vx = -p.b;
     const vy = p.c;
     const yInt = p.a * Math.pow(p.b, n) + p.c;
     const parity = n % 2 === 0 ? window.t("math.evenPower") : window.t("math.oddPower");
     const keyLine = n === 1
-      ? window.t("math.anchor", { x: vx.toFixed(2), y: vy.toFixed(2) })
+      ? window.t("math.anchor", { x: fix(vx), y: fix(vy) })
       : n % 2 === 0
-      ? window.t("math.vertex", { vx: vx.toFixed(2), vy: vy.toFixed(2) })
-      : window.t("math.inflectionPoint", { x: vx.toFixed(2), y: vy.toFixed(2) });
+      ? window.t("math.vertex", { vx: fix(vx), vy: fix(vy) })
+      : window.t("math.inflectionPoint", { x: fix(vx), y: fix(vy) });
 
     if (Math.abs(p.a) < 1e-6) {
       const rootText = Math.abs(p.c) < 1e-6
         ? window.t("math.xInterceptsAll")
         : window.t("math.noRealRoots");
       return `${window.t("math.constantLineA0")}<br>` +
-             `y = ${p.c.toFixed(2)}<br>` +
+             `y = ${fix(p.c)}<br>` +
              `${rootText}<br>` +
-             `${window.t("math.yIntercept", { y: p.c.toFixed(2) })}`;
+             `${window.t("math.yIntercept", { y: fix(p.c) })}`;
     }
 
     const rhs = -p.c / p.a;
@@ -68,22 +69,22 @@ window.registerTopic({
       if (rhs > 1e-9) {
         const delta = Math.pow(rhs, 1 / n);
         rootsText = window.t("math.rootsTwo", {
-          r1: (vx - delta).toFixed(2),
-          r2: (vx + delta).toFixed(2)
+          r1: fix(vx - delta),
+          r2: fix(vx + delta)
         });
       } else if (Math.abs(rhs) <= 1e-9) {
-        rootsText = window.t("math.multiplicityRoot", { n, x: vx.toFixed(2) });
+        rootsText = window.t("math.multiplicityRoot", { n, x: fix(vx) });
       }
     } else {
       const sign = rhs < 0 ? -1 : 1;
       const root = vx + sign * Math.pow(Math.abs(rhs), 1 / n);
-      rootsText = window.t("math.realRoot", { x: root.toFixed(2) });
+      rootsText = window.t("math.realRoot", { x: fix(root) });
     }
 
     return `${window.t("math.degreeSummary", { n, parity })}<br>` +
            `${keyLine}<br>` +
            `${rootsText}<br>` +
-           `${window.t("math.yIntercept", { y: yInt.toFixed(2) })}`;
+           `${window.t("math.yIntercept", { y: fix(yInt) })}`;
   },
   getDefaultTrackerX(p) {
     return -p.b;
@@ -169,7 +170,8 @@ window.registerTopic({
       });
     }
 
-    return window.t("math.pointReadout", { x: tx.toFixed(2), y: ty.toFixed(2) });
+    const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
+    return window.t("math.pointReadout", { x: fix(tx), y: fix(ty) });
   },
   render(ctx, width, height, p, _simState, view) {
     this.renderBackground(ctx, width, height, view);

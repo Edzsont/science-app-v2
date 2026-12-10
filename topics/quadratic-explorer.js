@@ -28,6 +28,7 @@ window.registerTopic({
     return String.raw`f(x) = ${coeffA}${quadTerm}${outer}`;
   },
   getLiveValuesHTML(p) {
+    const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
     const vx = -p.b;
     const vy = p.c;
     const yInt = p.a * p.b * p.b + p.c;
@@ -37,9 +38,9 @@ window.registerTopic({
         ? window.t("math.xInterceptsAll")
         : window.t("math.noRealRoots");
       return `${window.t("math.constantLineA0")}<br>` +
-             `y = ${p.c.toFixed(2)}<br>` +
+             `y = ${fix(p.c)}<br>` +
              `${rootText}<br>` +
-             `${window.t("math.yIntercept", { y: p.c.toFixed(2) })}`;
+             `${window.t("math.yIntercept", { y: fix(p.c) })}`;
     }
 
     const rhs = -p.c / p.a;
@@ -48,15 +49,15 @@ window.registerTopic({
       const delta = Math.sqrt(rhs);
       const r1 = vx - delta;
       const r2 = vx + delta;
-      rootsText = window.t("math.rootsTwo", { r1: r1.toFixed(2), r2: r2.toFixed(2) });
+      rootsText = window.t("math.rootsTwo", { r1: fix(r1), r2: fix(r2) });
     } else if (Math.abs(rhs) <= 1e-9) {
-      rootsText = window.t("math.doubleRoot", { x: vx.toFixed(2) });
+      rootsText = window.t("math.doubleRoot", { x: fix(vx) });
     }
 
-    return `${window.t("math.vertex", { vx: vx.toFixed(2), vy: vy.toFixed(2) })}<br>` +
-           `${window.t("math.axisOfSymmetry", { vx: vx.toFixed(2) })}<br>` +
+    return `${window.t("math.vertex", { vx: fix(vx), vy: fix(vy) })}<br>` +
+           `${window.t("math.axisOfSymmetry", { vx: fix(vx) })}<br>` +
            `${rootsText}<br>` +
-           `${window.t("math.yIntercept", { y: yInt.toFixed(2) })}`;
+           `${window.t("math.yIntercept", { y: fix(yInt) })}`;
   },
   getDefaultTrackerX(p) {
     return -p.b;
@@ -92,27 +93,7 @@ window.registerTopic({
   renderBackground(ctx, width, height, view) {
     if (window.renderCoordinateGrid) {
       window.renderCoordinateGrid(ctx, width, height, view, true);
-      return;
     }
-    const scale = 32;
-    const cx = width / 2;
-    const cy = height / 2;
-    const themeColors = window.getLabThemeColors
-      ? window.getLabThemeColors()
-      : { grid: "#1e293b", axes: "#64748b" };
-
-    ctx.strokeStyle = themeColors.grid;
-    ctx.lineWidth = 1;
-    for (let x = cx % scale; x < width; x += scale) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
-    }
-    for (let y = cy % scale; y < height; y += scale) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
-    }
-    ctx.strokeStyle = themeColors.axes;
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(width, cy); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, height); ctx.stroke();
   },
   renderCurve(ctx, width, height, p, options) {
     const view = options && options.view;
@@ -163,7 +144,8 @@ window.registerTopic({
       });
     }
 
-    return window.t("math.pointReadout", { x: tx.toFixed(2), y: ty.toFixed(2) });
+    const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
+    return window.t("math.pointReadout", { x: fix(tx), y: fix(ty) });
   },
   render(ctx, width, height, p, _simState, view) {
     this.renderBackground(ctx, width, height, view);

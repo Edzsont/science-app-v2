@@ -24,21 +24,22 @@ window.registerTopic({
     return String.raw`f(x) = \frac{${a}}{${denom}}${outer}`;
   },
   getLiveValuesHTML(p) {
+    const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
     const vx = -p.b;
     const hy = p.c;
     if (Math.abs(p.a) < 1e-6) {
-      return `${window.t("math.degenerateLine", { vx: vx.toFixed(2) })}<br>y = ${hy.toFixed(2)}`;
+      return `${window.t("math.degenerateLine", { vx: fix(vx) })}<br>y = ${fix(hy)}`;
     }
     const xInt = Math.abs(p.c) >= 1e-6
-      ? window.t("math.xIntercept", { x: (-p.a / p.c - p.b).toFixed(2) })
+      ? window.t("math.xIntercept", { x: fix(-p.a / p.c - p.b) })
       : window.t("math.noXIntHorizAsym");
     const yInt = Math.abs(p.b) >= 1e-6
-      ? window.t("math.yIntercept", { y: (p.a / p.b + p.c).toFixed(2) })
+      ? window.t("math.yIntercept", { y: fix(p.a / p.b + p.c) })
       : window.t("math.noYIntVertAsym");
-    return `${window.t("math.verticalAsymptote", { x: vx.toFixed(2) })}<br>` +
-           `${window.t("math.horizontalAsymptote", { y: hy.toFixed(2) })}<br>` +
-           `${window.t("math.domain", { val: `x ≠ ${vx.toFixed(2)}` })}<br>` +
-           `${window.t("math.range", { val: `y ≠ ${hy.toFixed(2)}` })}<br>` +
+    return `${window.t("math.verticalAsymptote", { x: fix(vx) })}<br>` +
+           `${window.t("math.horizontalAsymptote", { y: fix(hy) })}<br>` +
+           `${window.t("math.domain", { val: `x ≠ ${fix(vx)}` })}<br>` +
+           `${window.t("math.range", { val: `y ≠ ${fix(hy)}` })}<br>` +
            `${xInt}<br>${yInt}`;
   },
   getDefaultTrackerX(p) {
@@ -158,10 +159,11 @@ window.registerTopic({
       });
     }
 
+    const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
     return window.t("math.pointExcludingX", {
-      x: tx.toFixed(2),
-      y: ty.toFixed(2),
-      vx: (-p.b).toFixed(2)
+      x: fix(tx),
+      y: fix(ty),
+      vx: fix(-p.b)
     });
   },
   render(ctx, width, height, p, _simState, view) {

@@ -97,15 +97,17 @@ window.registerTopic({
       ctx.stroke();
     }
 
-    // Draw Particle
+    // Draw Particle (center at spawn when reset/uninitialized while paused)
+    const drawX = state.initialized ? state.x : width * 0.25;
+    const drawY = state.initialized ? state.y : height * 0.5;
     ctx.fillStyle = plotColor;
     ctx.beginPath();
-    ctx.arc(state.x, state.y, 8, 0, Math.PI * 2);
+    ctx.arc(drawX, drawY, 8, 0, Math.PI * 2);
     ctx.fill();
 
     return window.t("physics.lorentzOverlay", {
-      x: Math.round(state.x),
-      y: Math.round(state.y),
+      x: Math.round(drawX),
+      y: Math.round(drawY),
       B: p.B,
       E: p.E
     });

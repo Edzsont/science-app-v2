@@ -25,9 +25,10 @@ window.registerTopic({
     return String.raw`f(x) = ${slopeTerm}${interceptTerm}`;
   },
   getLiveValuesHTML(p) {
+    const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
     let xIntText = window.t("math.noXIntercept");
     if (Math.abs(p.m) >= 1e-6) {
-      xIntText = window.t("math.xIntercept", { x: (-p.b / p.m).toFixed(2) });
+      xIntText = window.t("math.xIntercept", { x: fix(-p.b / p.m) });
     } else if (Math.abs(p.b) < 1e-6) {
       xIntText = window.t("math.xInterceptAll");
     }
@@ -36,8 +37,8 @@ window.registerTopic({
       : p.m < -1e-6
       ? window.t("math.strictlyDecreasing")
       : window.t("math.constantHorizontal");
-    return `${window.t("math.slope", { m: p.m.toFixed(2) })}<br>` +
-           `${window.t("math.yIntercept", { y: p.b.toFixed(2) })}<br>` +
+    return `${window.t("math.slope", { m: fix(p.m) })}<br>` +
+           `${window.t("math.yIntercept", { y: fix(p.b) })}<br>` +
            `${xIntText}<br>` +
            `${trend}`;
   },
@@ -116,7 +117,8 @@ window.registerTopic({
       });
     }
 
-    return window.t("math.pointReadout", { x: tx.toFixed(2), y: ty.toFixed(2) });
+    const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
+    return window.t("math.pointReadout", { x: fix(tx), y: fix(ty) });
   },
   render(ctx, width, height, p, _simState, view) {
     this.renderBackground(ctx, width, height, view);

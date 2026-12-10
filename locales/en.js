@@ -45,6 +45,7 @@ window.LabI18n.registerLocale("en", {
     pointXAria: "Point x coordinate",
     pointYAria: "Point y coordinate",
     calcTitle: "Scientific Calculator",
+    closeCalcAria: "Close calculator",
     calcPlaceholder: "e.g. nthRoot(27, 3) + log(32, 2)",
     calcEquals: "Calculate (=)",
     calcHintHtml: "Tip: Use <code>nthRoot(x, n)</code> for n-th root and <code>log(x, base)</code> for any base logarithm.",

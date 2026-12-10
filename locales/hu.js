@@ -45,6 +45,7 @@ window.LabI18n.registerLocale("hu", {
     pointXAria: "Pont x koordinátája",
     pointYAria: "Pont y koordinátája",
     calcTitle: "Tudományos számológép",
+    closeCalcAria: "Számológép bezárása",
     calcPlaceholder: "pl. nthRoot(27, 3) + log(32, 2)",
     calcEquals: "Számítás (=)",
     calcHintHtml: "Tipp: Használd az <code>nthRoot(x, n)</code> függvényt n-edik gyökhöz és a <code>log(x, alap)</code> függvényt tetszőleges alapú logaritmushoz.",

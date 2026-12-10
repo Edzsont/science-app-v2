@@ -29,17 +29,18 @@
       return T.formatWaveLatex(String.raw`\arcsin`, p);
     },
     getLiveValuesHTML(p) {
+      const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
       const dom = getDomainBounds(p);
       const halfRange = Math.abs(p.A) * (Math.PI / 2);
       const domText = dom.empty
         ? window.t("math.domainEmptyPhi")
         : dom.bounded
-        ? `[${dom.min.toFixed(2)}, ${dom.max.toFixed(2)}]`
+        ? `[${fix(dom.min)}, ${fix(dom.max)}]`
         : "(-∞, +∞)";
       const rangeText = dom.empty
         ? window.t("math.empty")
-        : `[${(p.c - halfRange).toFixed(2)}, ${(p.c + halfRange).toFixed(2)}]`;
-      return `${window.t("math.scaleA", { val: p.A.toFixed(2) })}<br>` +
+        : `[${fix(p.c - halfRange)}, ${fix(p.c + halfRange)}]`;
+      return `${window.t("math.scaleA", { val: fix(p.A) })}<br>` +
              `${T.formatFreqSummary(p)}<br>` +
              `${window.t("math.domain", { val: domText })}<br>` +
              `${window.t("math.range", { val: rangeText })}`;
@@ -117,9 +118,10 @@
         ctx.beginPath();
 
         if (dom.bounded) {
-          const steps = 160;
+          const steps = 180;
           for (let i = 0; i <= steps; i++) {
-            const x = dom.min + ((dom.max - dom.min) * i) / steps;
+            const frac = 0.5 * (1 - Math.cos((Math.PI * i) / steps));
+            const x = dom.min + (dom.max - dom.min) * frac;
             const y = this.evaluateAtX(x, p);
             const px = cx + x * scale;
             const py = cy - y * scale;
@@ -157,9 +159,10 @@
         });
       }
 
+      const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
       return dom.empty
         ? window.t("math.undefinedPhiGt1")
-        : window.t("math.pointReadout", { x: tx.toFixed(2), y: ty.toFixed(2) });
+        : window.t("math.pointReadout", { x: fix(tx), y: fix(ty) });
     },
     render(ctx, width, height, p, _simState, view) {
       this.renderBackground(ctx, width, height, view);
