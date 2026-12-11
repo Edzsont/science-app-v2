@@ -118,10 +118,16 @@
   let draggingGizmoHandleId = null;
   let gizmoDragState = null;
   let lastAnchorTap = null;
+  const WHEEL_GESTURE_LOCK_MS = 250;
+  const TOUCH_GESTURE_LOCK_THRESHOLD_PX = 8;
   let panLastX = 0;
   let panLastY = 0;
   let pinchLastDist = 0;
-  let wheelGestureMode = null; // null | "pan" | "zoom"
+  let touchGestureMode = null; // null | "pan" | "zoom"
+  let touchGestureStartX = 0;
+  let touchGestureStartY = 0;
+  let touchGestureStartDist = 0;
+  let wheelGestureMode = null; // null | "pan" | "zoom" | "pinchZoom"
   let lastWheelGestureTime = 0;
   const activeTouches = new Map();
 
@@ -1797,6 +1803,10 @@
     activeTouches.clear();
     panMode = null;
     pinchLastDist = 0;
+    touchGestureMode = null;
+    touchGestureStartX = 0;
+    touchGestureStartY = 0;
+    touchGestureStartDist = 0;
     wheelGestureMode = null;
     lastWheelGestureTime = 0;
     draggingTabIndex = -1;
@@ -2024,46 +2034,74 @@
   }
 
   if (zoomInBtn) {
-    zoomInBtn.addEventListener("click", () => zoomAt(canvasEngine.ZOOM_STEP_FACTOR));
+    zoomInBtn.addEventListener("click", () => {
+      if (panMode !== null) return;
+      zoomAt(canvasEngine.ZOOM_STEP_FACTOR);
+    });
   }
   if (zoomOutBtn) {
-    zoomOutBtn.addEventListener("click", () => zoomAt(1 / canvasEngine.ZOOM_STEP_FACTOR));
+    zoomOutBtn.addEventListener("click", () => {
+      if (panMode !== null) return;
+      zoomAt(1 / canvasEngine.ZOOM_STEP_FACTOR);
+    });
   }
   if (zoomResetBtn) {
-    zoomResetBtn.addEventListener("click", resetView);
+    zoomResetBtn.addEventListener("click", () => {
+      if (panMode !== null) return;
+      resetView();
+    });
   }
 
   canvas.addEventListener("wheel", (e) => {
     if (!supportsCoordinateZoom(activeTopic)) return;
     e.preventDefault();
+
+    // Prevent wheel/trackpad pan or zoom while an active mouse/touch gesture is running
+    if (panMode !== null) {
+      return;
+    }
+
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
+    const now = performance.now();
 
-    // Trackpad pinch-to-zoom (browser sets ctrlKey) or Ctrl/Meta + wheel always zooms
-    if (e.ctrlKey || e.metaKey) {
+    if (wheelGestureMode && now - lastWheelGestureTime > WHEEL_GESTURE_LOCK_MS) {
       wheelGestureMode = null;
-      lastWheelGestureTime = 0;
+    }
+
+    // Trackpad pinch-to-zoom (browser sets ctrlKey) or Ctrl/Meta + wheel zooms, unless actively panning
+    if (e.ctrlKey || e.metaKey) {
+      if (wheelGestureMode === "pan") {
+        return;
+      }
+      wheelGestureMode = "pinchZoom";
+      lastWheelGestureTime = now;
       const factor = Math.min(1.35, Math.max(0.75, Math.pow(1.0015, -e.deltaY)));
       zoomAt(factor, mx, my);
       return;
     }
 
-    const now = performance.now();
-    if (e.deltaMode !== 0) {
-      wheelGestureMode = "zoom";
-      lastWheelGestureTime = now;
-    } else if (!wheelGestureMode || now - lastWheelGestureTime > 250) {
-      const hasHorizontal = Math.abs(e.deltaX) > 0;
-      const isFractional = !Number.isInteger(e.deltaX) || !Number.isInteger(e.deltaY);
-      const wheelDeltaY = typeof e.wheelDeltaY === "number" ? e.wheelDeltaY : null;
-      const isMouseDetent =
-        !hasHorizontal &&
-        !isFractional &&
-        (wheelDeltaY !== null
-          ? (wheelDeltaY !== 0 && Math.abs(wheelDeltaY) % 120 === 0 && Math.abs(e.deltaY) >= 40)
-          : Math.abs(e.deltaY) >= 80);
-      wheelGestureMode = isMouseDetent ? "zoom" : "pan";
+    // Ignore trailing non-ctrlKey trackpad events while a pinch-zoom gesture is active
+    if (wheelGestureMode === "pinchZoom") {
+      return;
+    }
+
+    if (!wheelGestureMode) {
+      if (e.deltaMode !== 0) {
+        wheelGestureMode = "zoom";
+      } else {
+        const hasHorizontal = Math.abs(e.deltaX) > 0;
+        const isFractional = !Number.isInteger(e.deltaX) || !Number.isInteger(e.deltaY);
+        const wheelDeltaY = typeof e.wheelDeltaY === "number" ? e.wheelDeltaY : null;
+        const isMouseDetent =
+          !hasHorizontal &&
+          !isFractional &&
+          (wheelDeltaY !== null
+            ? (wheelDeltaY !== 0 && Math.abs(wheelDeltaY) % 120 === 0 && Math.abs(e.deltaY) >= 40)
+            : Math.abs(e.deltaY) >= 80);
+        wheelGestureMode = isMouseDetent ? "zoom" : "pan";
+      }
     }
     lastWheelGestureTime = now;
 
@@ -2078,8 +2116,10 @@
       return;
     }
 
-    const factor = Math.min(1.35, Math.max(0.75, Math.pow(1.0015, -e.deltaY)));
-    zoomAt(factor, mx, my);
+    if (Math.abs(e.deltaY) > 1e-4) {
+      const factor = Math.min(1.35, Math.max(0.75, Math.pow(1.0015, -e.deltaY)));
+      zoomAt(factor, mx, my);
+    }
   }, { passive: false });
 
   function getTouchCentroid() {
@@ -2098,6 +2138,24 @@
     if (activeTouches.size < 2) return 0;
     const pts = Array.from(activeTouches.values());
     return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+  }
+
+  function anchorTouch2Gesture(resetMode) {
+    const centroid = getTouchCentroid();
+    const dist = getTouchDistance();
+    if (centroid) {
+      panLastX = centroid.x;
+      panLastY = centroid.y;
+      if (resetMode || !touchGestureMode) {
+        touchGestureStartX = centroid.x;
+        touchGestureStartY = centroid.y;
+      }
+    }
+    pinchLastDist = dist;
+    if (resetMode || !touchGestureMode) {
+      touchGestureMode = null;
+      touchGestureStartDist = dist;
+    }
   }
 
   function getTabCheckOrder() {
@@ -2295,13 +2353,9 @@
         lastAnchorTap = null;
         draggingSimTime = false;
         hoverCurvePoint = null;
+        const wasTouch2 = panMode === "touch2";
         panMode = "touch2";
-        const centroid = getTouchCentroid();
-        if (centroid) {
-          panLastX = centroid.x;
-          panLastY = centroid.y;
-        }
-        pinchLastDist = getTouchDistance();
+        anchorTouch2Gesture(!wasTouch2);
         try {
           canvas.setPointerCapture(e.pointerId);
         } catch (_) {}
@@ -2540,6 +2594,8 @@
       gizmoDragState = null;
       draggingSimTime = false;
       hoverCurvePoint = null;
+      wheelGestureMode = null;
+      lastWheelGestureTime = 0;
       panMode = "mousePan";
       panLastX = e.clientX;
       panLastY = e.clientY;
@@ -2792,25 +2848,43 @@
         const centroid = getTouchCentroid();
         const nextDist = getTouchDistance();
         if (centroid) {
-          const dx = centroid.x - panLastX;
-          const dy = centroid.y - panLastY;
-          panLastX = centroid.x;
-          panLastY = centroid.y;
-          viewState.offsetX = canvasEngine.clampOffset(viewState.offsetX + dx);
-          viewState.offsetY = canvasEngine.clampOffset(viewState.offsetY + dy);
-
-          if (pinchLastDist > 1e-3 && nextDist > 1e-3) {
-            const rawFactor = nextDist / pinchLastDist;
-            if (Math.abs(rawFactor - 1) > 1e-4) {
-              const rect = canvas.getBoundingClientRect();
-              zoomAt(rawFactor, centroid.x - rect.left, centroid.y - rect.top);
+          if (!touchGestureMode) {
+            const panDelta = Math.hypot(centroid.x - touchGestureStartX, centroid.y - touchGestureStartY);
+            const zoomDelta = (touchGestureStartDist > 1e-3 && nextDist > 1e-3)
+              ? Math.abs(nextDist - touchGestureStartDist)
+              : 0;
+            if (Math.max(panDelta, zoomDelta) < TOUCH_GESTURE_LOCK_THRESHOLD_PX) {
+              return;
             }
-            pinchLastDist = nextDist;
-          } else if (nextDist > 1e-3) {
-            pinchLastDist = nextDist;
+            touchGestureMode = zoomDelta > panDelta ? "zoom" : "pan";
           }
 
-          requestRender();
+          if (touchGestureMode === "pan") {
+            const dx = centroid.x - panLastX;
+            const dy = centroid.y - panLastY;
+            panLastX = centroid.x;
+            panLastY = centroid.y;
+            if (Math.abs(dx) > 1e-4 || Math.abs(dy) > 1e-4) {
+              pointEditorCtrl.close();
+              hoverCurvePoint = null;
+              viewState.offsetX = canvasEngine.clampOffset(viewState.offsetX + dx);
+              viewState.offsetY = canvasEngine.clampOffset(viewState.offsetY + dy);
+              requestRender();
+            }
+          } else if (touchGestureMode === "zoom") {
+            panLastX = centroid.x;
+            panLastY = centroid.y;
+            if (pinchLastDist > 1e-3 && nextDist > 1e-3) {
+              const rawFactor = nextDist / pinchLastDist;
+              if (Math.abs(rawFactor - 1) > 1e-4) {
+                const rect = canvas.getBoundingClientRect();
+                zoomAt(rawFactor, touchGestureStartX - rect.left, touchGestureStartY - rect.top);
+              }
+              pinchLastDist = nextDist;
+            } else if (nextDist > 1e-3) {
+              pinchLastDist = nextDist;
+            }
+          }
         }
         return;
       }
@@ -3151,18 +3225,15 @@
       activeTouches.delete(e.pointerId);
       if (panMode === "touch2") {
         if (activeTouches.size >= 2) {
-          const centroid = getTouchCentroid();
-          if (centroid) {
-            panLastX = centroid.x;
-            panLastY = centroid.y;
-          }
-          pinchLastDist = getTouchDistance();
+          anchorTouch2Gesture(false);
           try {
             canvas.releasePointerCapture(e.pointerId);
           } catch (_) {}
           return;
         }
         pinchLastDist = 0;
+        touchGestureMode = null;
+        touchGestureStartDist = 0;
       }
     }
 
@@ -3237,6 +3308,8 @@
     draggingSimTime = false;
     panMode = null;
     pinchLastDist = 0;
+    touchGestureMode = null;
+    touchGestureStartDist = 0;
     if (wasGizmoAnimatedCommit && !anchorResetHandled) {
       commitSimulationParams();
     }
