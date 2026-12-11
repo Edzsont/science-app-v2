@@ -24,6 +24,7 @@
     title: "Tangent (tan)",
     description: "Explore y = A·tan(ωx + φ) + c (or 2πfx + φ) with vertical asymptotes, period π/|ω|, and principal-branch solving.",
     animated: false,
+    axisUnits: { x: "pi" },
     sliders: T.makeTrigSliders("A_stretch"),
     onParamChange(p) {
       T.syncFreqMode(p);
@@ -99,9 +100,21 @@
       if (Math.abs(Math.cos(arg)) < 1e-6) return p.c;
       return p.A * Math.tan(arg) + p.c;
     },
+    getTransformGizmo(p) {
+      return T.getWaveTransformGizmo(p);
+    },
+    applyTransformGizmo(handleId, info, p) {
+      return T.applyWaveTransformGizmo(handleId, info, p);
+    },
+    resetTransformAnchor(p) {
+      return T.resetWaveTransformAnchor(p);
+    },
+    getDefaultView(width) {
+      return T.getDefaultWaveView(width);
+    },
     renderBackground(ctx, width, height, view) {
       if (window.renderCoordinateGrid) {
-        window.renderCoordinateGrid(ctx, width, height, view, true);
+        window.renderCoordinateGrid(ctx, width, height, view, true, { xAxisUnit: "pi" });
       }
     },
     renderCurve(ctx, width, height, p, options) {

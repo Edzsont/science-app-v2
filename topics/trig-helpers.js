@@ -134,6 +134,79 @@
     return `${freqLine}<br>${phaseLine}`;
   }
 
+  function getWaveTransformGizmo(p) {
+    const omega = getOmega(p);
+    const hasFreq = Math.abs(omega) >= 1e-6;
+    const ax = hasFreq ? -p.phi / omega : 0;
+    const ay = Number.isFinite(Number(p && p.c)) ? Number(p.c) : 0;
+    const freqLabel = p && p.freqMode === "f" ? `f = ${fix(p.freq, 2)}` : `ω = ${fix(p.freq, 2)}`;
+    return {
+      anchor: { x: ax, y: ay },
+      controls: [
+        { id: "anchor", kind: "anchor", readout: `(${fix(ax, 2)}; ${fix(ay, 2)})` },
+        { id: "shiftX", kind: "shiftX", readout: `φ = ${fix(p.phi, 2)}` },
+        { id: "shiftY", kind: "shiftY", readout: `c = ${fix(p.c, 2)}` },
+        { id: "stretchY", kind: "stretchY", offsetX: -44, offsetY: 0, readout: `A = ${fix(p.A, 2)}` },
+        { id: "stretchX", kind: "stretchX", offsetX: 0, offsetY: 44, readout: freqLabel }
+      ]
+    };
+  }
+
+  function applyWaveTransformGizmo(handleId, info, p) {
+    if (handleId === "anchor") {
+      const startOmega = getOmega(info.startParams);
+      if (Math.abs(startOmega) >= 1e-6) {
+        p.phi = info.snapCoord(info.startParams.phi - startOmega * info.dxWorld, 0.02);
+      }
+      p.c = info.snapCoord(info.startParams.c + info.dyWorld);
+      return { paramsChanged: true };
+    }
+    if (handleId === "shiftX") {
+      const startOmega = getOmega(info.startParams);
+      if (Math.abs(startOmega) >= 1e-6) {
+        p.phi = info.snapCoord(info.startParams.phi - startOmega * info.dxWorld, 0.02);
+        return { paramsChanged: true };
+      }
+      return { paramsChanged: false };
+    }
+    if (handleId === "shiftY") {
+      p.c = info.snapCoord(info.startParams.c + info.dyWorld);
+      return { paramsChanged: true };
+    }
+    if (handleId === "stretchY") {
+      p.A = info.snapCoord(info.startParams.A + info.dyPx / 45, 0.05);
+      return { paramsChanged: true };
+    }
+    if (handleId === "stretchX") {
+      const factor = Math.exp(-info.dxPx / 120);
+      const startFreq = Number(info.startParams.freq) || 0;
+      const startPhi = Number(info.startParams.phi) || 0;
+      if (Math.abs(startFreq) >= 1e-4) {
+        const nextFreq = startFreq * factor;
+        const clampedFreq = Math.abs(nextFreq) < 0.02 ? (nextFreq >= 0 ? 0.02 : -0.02) : nextFreq;
+        const actualFactor = clampedFreq / startFreq;
+        p.freq = info.snapCoord(clampedFreq, p.freqMode === "f" ? 0.01 : 0.02);
+        p.phi = info.snapCoord(startPhi * actualFactor, 0.02);
+      } else {
+        p.freq = info.snapCoord(info.dxPx / 120, 0.02);
+      }
+      return { paramsChanged: true };
+    }
+    return { paramsChanged: false };
+  }
+
+  function resetWaveTransformAnchor(p) {
+    p.phi = 0;
+    p.c = 0;
+    return { paramsChanged: true };
+  }
+
+  function getDefaultWaveView(width) {
+    const w = Number(width) || 800;
+    const zoom = w >= 560 ? 2 : w >= 420 ? 1.5 : 1;
+    return { zoom, offsetX: 0, offsetY: 0 };
+  }
+
   window.TrigLabHelpers = {
     getOmega,
     makeTrigSliders,
@@ -142,6 +215,10 @@
     formatWaveLatex,
     getDefaultWaveTrackerX,
     transformWaveTrackerX,
-    formatFreqSummary
+    formatFreqSummary,
+    getWaveTransformGizmo,
+    applyWaveTransformGizmo,
+    resetWaveTransformAnchor,
+    getDefaultWaveView
   };
 })();

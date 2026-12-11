@@ -187,6 +187,53 @@
       }
       return html;
     },
+    getTransformGizmo(p) {
+      const fix = (n, d) => (window.formatLabFixed ? window.formatLabFixed(n, d === undefined ? 1 : d) : Number(n).toFixed(d === undefined ? 1 : d));
+      const sp = normalizeParams(p);
+      return {
+        anchor: { x: sp.x0, y: sp.y0 },
+        controls: [
+          { id: "anchor", kind: "anchor", readout: `(${fix(sp.x0)}; ${fix(sp.y0)}) m` },
+          { id: "shiftX", kind: "shiftX", readout: `x₀ = ${fix(sp.x0)} m` },
+          { id: "shiftY", kind: "shiftY", readout: `y₀ = ${fix(sp.y0)} m` },
+          {
+            id: "stretchRay",
+            kind: "stretchRay",
+            originX: sp.x0,
+            originY: sp.y0,
+            angleRad: 0,
+            distPx: 92,
+            readout: `v₀ = ${fix(sp.v0, 1)} m/s`
+          }
+        ]
+      };
+    },
+    applyTransformGizmo(handleId, info, p) {
+      if (handleId === "anchor") {
+        p.x0 = info.snapCoord((Number(info.startParams.x0) || 0) + info.dxWorld, 0.5);
+        p.y0 = info.snapCoord((Number(info.startParams.y0) || 0) + info.dyWorld, 0.5);
+        return { paramsChanged: true };
+      }
+      if (handleId === "shiftX") {
+        p.x0 = info.snapCoord((Number(info.startParams.x0) || 0) + info.dxWorld, 0.5);
+        return { paramsChanged: true };
+      }
+      if (handleId === "shiftY") {
+        p.y0 = info.snapCoord((Number(info.startParams.y0) || 0) + info.dyWorld, 0.5);
+        return { paramsChanged: true };
+      }
+      if (handleId === "stretchRay") {
+        const startV0 = Number(info.startParams.v0) || 8;
+        p.v0 = Math.max(2, Math.min(24, info.snapCoord(startV0 + info.dxPx / 8, 0.5)));
+        return { paramsChanged: true };
+      }
+      return { paramsChanged: false };
+    },
+    resetTransformAnchor(p) {
+      p.x0 = 0;
+      p.y0 = 0;
+      return { paramsChanged: true };
+    },
     step(dt, p, state) {
       const sp = normalizeParams(p);
       const horizon = simulateHorizon(sp);

@@ -55,7 +55,7 @@
       { id: "x0", label: "Initial Position (x₀)", min: -30, max: 30, step: 1, default: 0, unit: "m" },
       { id: "y0", label: "Initial Height (y₀ ≥ 0)", min: 0, max: 30, step: 0.5, default: 0, unit: "m", strictMin: 0 },
       { id: "v0", label: "Initial Speed (v₀)", min: 5, max: 45, step: 1, default: 25, unit: "m/s" },
-      { id: "angle", label: "Launch Angle (α)", min: 10, max: 85, step: 1, default: 45, unit: "°" },
+      { id: "angle", label: "Launch Angle (φ)", min: 10, max: 85, step: 1, default: 45, unit: "°" },
       { id: "g", label: "Gravity (g)", min: 1.6, max: 20, step: 0.1, default: 9.8, unit: "m/s²" }
     ],
     init(p) {
@@ -150,6 +150,66 @@
       if (options && options.maxPixelDist && dist > options.maxPixelDist) {
         return null;
       }
+
+      if (options && options.snapToGrid && typeof canvasEngine.getGridSteps === "function") {
+        const { stepX, stepY } = canvasEngine.getGridSteps(scale, this);
+        const searchR = Math.max(stepX, stepY) * 1.5;
+        const candTimes = [];
+        if (Math.abs(k.vx) > 1e-9) {
+          const kxStart = Math.floor((best.x - searchR) / stepX);
+          const kxEnd = Math.ceil((best.x + searchR) / stepX);
+          for (let kx = kxStart; kx <= kxEnd; kx++) {
+            const xg = kx * stepX;
+            const tVal = (xg - k.x0) / k.vx;
+            if (tVal >= -1e-6 && tVal <= k.tFlight + 1e-6) {
+              candTimes.push(Math.max(0, Math.min(k.tFlight, tVal)));
+            }
+          }
+        }
+        if (Math.abs(k.g) > 1e-9) {
+          const kyStart = Math.floor((best.y - searchR) / stepY);
+          const kyEnd = Math.ceil((best.y + searchR) / stepY);
+          for (let ky = kyStart; ky <= kyEnd; ky++) {
+            const yg = ky * stepY;
+            const disc = k.vy * k.vy - 2 * k.g * (yg - k.y0);
+            if (disc >= 0) {
+              const root = Math.sqrt(disc);
+              [
+                (k.vy - root) / k.g,
+                (k.vy + root) / k.g
+              ].forEach(tVal => {
+                if (tVal >= -1e-6 && tVal <= k.tFlight + 1e-6) {
+                  candTimes.push(Math.max(0, Math.min(k.tFlight, tVal)));
+                }
+              });
+            }
+          }
+        }
+        let bestGrid = null;
+        candTimes.forEach(tVal => {
+          const pt = evalAtTime(k, tVal);
+          const px = cx + pt.x * scale;
+          const py = cy - pt.y * scale;
+          const d = Math.hypot(px - mx, py - my);
+          const onX = Math.abs(pt.x / stepX - Math.round(pt.x / stepX)) < 1e-3;
+          const onY = Math.abs(pt.y / stepY - Math.round(pt.y / stepY)) < 1e-3;
+          const score = d - (onX && onY ? 8 : 0);
+          if (!bestGrid || score < bestGrid.score) {
+            bestGrid = { t: pt.t, x: pt.x, y: pt.y, px, py, dist: d, score };
+          }
+        });
+        if (bestGrid) {
+          return {
+            t: bestGrid.t,
+            x: bestGrid.x,
+            y: bestGrid.y,
+            px: bestGrid.px,
+            py: bestGrid.py,
+            dist: bestGrid.dist
+          };
+        }
+      }
+
       return { t: best.t, x: best.x, y: best.y, px: best.px, py: best.py, dist };
     },
     validatePositionX(xVal, p) {
@@ -198,6 +258,80 @@
       const pt = evalAtTime(k, chosenT);
       return { valid: true, t: pt.t, x: pt.x, y: pt.y };
     },
+    getTransformGizmo(p) {
+      const fix = (n, d) => (window.formatLabFixed ? window.formatLabFixed(n, d === undefined ? 1 : d) : Number(n).toFixed(d === undefined ? 1 : d));
+      const k = computeKinematics(p || {});
+      const rad = (k.angle * Math.PI) / 180;
+      return {
+        anchor: { x: k.x0, y: k.y0 },
+        controls: [
+          { id: "anchor", kind: "anchor", readout: `(${fix(k.x0)}; ${fix(k.y0)}) m` },
+          { id: "shiftX", kind: "shiftX", readout: `x₀ = ${fix(k.x0)} m` },
+          { id: "shiftY", kind: "shiftY", readout: `y₀ = ${fix(k.y0)} m` },
+          {
+            id: "stretchRay",
+            kind: "stretchRay",
+            originX: k.x0,
+            originY: k.y0,
+            angleRad: rad,
+            distPx: 112,
+            readout: `v₀ = ${fix(k.v0, 1)} m/s`
+          },
+          {
+            id: "rotate",
+            kind: "rotate",
+            pivotX: k.x0,
+            pivotY: k.y0,
+            angleRad: rad,
+            radiusPx: 72,
+            showAngleFromZero: true,
+            readout: `φ = ${fix(k.angle, 0)}°`
+          }
+        ]
+      };
+    },
+    applyTransformGizmo(handleId, info, p) {
+      if (handleId === "anchor") {
+        p.x0 = info.snapCoord((Number(info.startParams.x0) || 0) + info.dxWorld, 0.5);
+        p.y0 = Math.max(0, info.snapCoord((Number(info.startParams.y0) || 0) + info.dyWorld, 0.5));
+        return { paramsChanged: true };
+      }
+      if (handleId === "shiftX") {
+        p.x0 = info.snapCoord((Number(info.startParams.x0) || 0) + info.dxWorld, 0.5);
+        return { paramsChanged: true };
+      }
+      if (handleId === "shiftY") {
+        p.y0 = Math.max(0, info.snapCoord((Number(info.startParams.y0) || 0) + info.dyWorld, 0.5));
+        return { paramsChanged: true };
+      }
+      if (handleId === "stretchRay") {
+        const startAngle = Number(info.startParams.angle) || 45;
+        const rad = (startAngle * Math.PI) / 180;
+        const ux = Math.cos(rad);
+        const uy = Math.sin(rad);
+        const deltaPx = info.dxPx * ux + info.dyPx * uy;
+        const startV0 = Number(info.startParams.v0) || 25;
+        const rawV0 = startV0 + deltaPx / 5;
+        p.v0 = Math.max(5, Math.min(45, info.snapCoord(rawV0, 0.5)));
+        return { paramsChanged: true };
+      }
+      if (handleId === "rotate") {
+        const sx0 = Number(info.startParams.x0) || 0;
+        const sy0 = Math.max(0, Number(info.startParams.y0) || 0);
+        const dx = info.worldX - sx0;
+        const dy = info.worldY - sy0;
+        if (Math.hypot(dx, dy) < 1e-6) return { paramsChanged: false };
+        const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+        p.angle = Math.max(10, Math.min(85, Math.round(deg)));
+        return { paramsChanged: true };
+      }
+      return { paramsChanged: false };
+    },
+    resetTransformAnchor(p) {
+      p.x0 = 0;
+      p.y0 = 0;
+      return { paramsChanged: true };
+    },
     getDefaultView(width, height, pOrList) {
       const list = Array.isArray(pOrList) && pOrList.length > 0 ? pOrList : [pOrList || {}];
       let minX = 0;
@@ -225,8 +359,8 @@
     },
     getGenericFormulaLatex() {
       return [
-        String.raw`x(t) = x_0 + v_0\cos(\alpha)t`,
-        String.raw`y(t) = y_0 + v_0\sin(\alpha)t - \frac{1}{2}gt^2`
+        String.raw`x(t) = x_0 + v_0\cos(\varphi)t`,
+        String.raw`y(t) = y_0 + v_0\sin(\varphi)t - \frac{1}{2}gt^2`
       ].join("\n");
     },
     getFormulaLatex(p) {

@@ -98,6 +98,63 @@
     });
   }
 
+  function upgradePhiTextNodes(rootEl) {
+    if (!rootEl || typeof document === "undefined" || typeof document.createTreeWalker !== "function") return;
+    const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null);
+    const targets = [];
+    let node;
+    while ((node = walker.nextNode())) {
+      if (!node.nodeValue || !node.nodeValue.includes("φ")) continue;
+      const parent = node.parentElement;
+      if (parent && (parent.classList.contains("sym-phi") || (typeof parent.closest === "function" && parent.closest(".katex")))) {
+        continue;
+      }
+      targets.push(node);
+    }
+    targets.forEach(textNode => {
+      const parts = textNode.nodeValue.split(/(φ)/g);
+      const frag = document.createDocumentFragment();
+      parts.forEach(part => {
+        if (!part) return;
+        if (part === "φ") {
+          const span = document.createElement("span");
+          span.className = "sym-phi";
+          span.textContent = "φ";
+          frag.appendChild(span);
+        } else {
+          frag.appendChild(document.createTextNode(part));
+        }
+      });
+      if (textNode.parentNode) {
+        textNode.parentNode.replaceChild(frag, textNode);
+      }
+    });
+  }
+
+  function setTextWithPhi(el, text) {
+    if (!el) return;
+    const str = String(text === undefined || text === null ? "" : text);
+    if (el.dataset && el.dataset.lastPhiRaw === str) return;
+    if (el.dataset) el.dataset.lastPhiRaw = str;
+    if (!str.includes("φ") || typeof document === "undefined") {
+      el.textContent = str;
+      return;
+    }
+    el.textContent = "";
+    const parts = str.split(/(φ)/g);
+    parts.forEach(part => {
+      if (!part) return;
+      if (part === "φ") {
+        const span = document.createElement("span");
+        span.className = "sym-phi";
+        span.textContent = "φ";
+        el.appendChild(span);
+      } else {
+        el.appendChild(document.createTextNode(part));
+      }
+    });
+  }
+
   window.getLabThemeColors = getThemeColors;
   window.formatLabFixed = formatFixed;
   window.formatLabNum = fmt;
@@ -109,6 +166,8 @@
     formatFixed,
     parseNumericInput,
     getThemeColors,
-    renderMathTo
+    renderMathTo,
+    upgradePhiTextNodes,
+    setTextWithPhi
   };
 })();

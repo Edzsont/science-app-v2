@@ -31,6 +31,18 @@ window.LabI18n.registerLocale("hu", {
     zoomResetAria: "Nagyítás és eltolás alaphelyzetbe",
     zoomOutTitle: "Kicsinyítés",
     zoomOutAria: "Kicsinyítés",
+    gizmoToggleOn: "Fogantyúk: Be",
+    gizmoToggleOff: "Fogantyúk: Ki",
+    gizmoToggleTitle: "A grafikon transzformációs fogantyúinak megjelenítése vagy elrejtése",
+    gizmoToggleAria: "Grafikon transzformációs fogantyúinak váltása",
+    labelsPointToggleOn: "Feliratok és pont: Be",
+    labelsPointToggleOff: "Feliratok és pont: Ki",
+    labelsPointToggleTitle: "A vásznon megjelenő feliratok és vizsgálati pont megjelenítése vagy elrejtése",
+    labelsPointToggleAria: "A vásznon megjelenő feliratok és vizsgálati pont váltása",
+    snapGridToggleOn: "Rácspontra illesztés: Be",
+    snapGridToggleOff: "Rácspontra illesztés: Ki",
+    snapGridToggleTitle: "Az ideiglenes grafikonpont illesztése a rácspontokhoz",
+    snapGridToggleAria: "Az ideiglenes grafikonpont rácspontra illesztésének váltása",
     formulaHeading: "Képlet",
     parametersHeading: "Paraméterek",
     liveDetailsHeading: "Aktuális képlet és adatok",
@@ -80,6 +92,8 @@ window.LabI18n.registerLocale("hu", {
     pointWithDomain: "Pont: ({x}; {y}) | Ért. tart.: {domain}",
     pointExcludingX: "Pont: ({x}; {y}) | x ≠ {vx}",
     slope: "Meredekség: m = {m}",
+    slopeTangent: "Meredekség: m = tan(φ) = {m}",
+    inclinationAngle: "Hajlásszög: φ = {deg}° ({rad} rad)",
     yIntercept: "y-tengelymetszet: (0, {y})",
     xIntercept: "Zérushely: ({x}, 0)",
     xInterceptAll: "Zérushely: minden valós x",
@@ -136,7 +150,7 @@ window.LabI18n.registerLocale("hu", {
     circleCenter: "Középpont: C({h}; {k})",
     circleRadiusDiameter: "Sugár: r = {r} | Átmérő: d = {d}",
     circleCircumferenceArea: "Kerület: {c} | Terület: {area}",
-    circlePointOn: "P pont: ({x}; {y}) | α = {deg}°",
+    circlePointOn: "P pont: ({x}; {y}) | φ = {deg}°",
     circleXInterceptsTwo: "x-tengelymetszetek: ({x1}; 0), ({x2}; 0)",
     circleXInterceptOne: "x-tengelymetszet (érintő): ({x}; 0)",
     circleNoXIntercepts: "Nincs x-tengelymetszet",
@@ -146,10 +160,10 @@ window.LabI18n.registerLocale("hu", {
     circleOverlay: "C({h}; {k}) | r = {r} | P({x}; {y})",
     vectorComponents: "Komponensek: v = ({vx}; {vy})",
     vectorMagnitude: "Hossz: |v| = {mag}",
-    vectorAngle: "Irányszög: α = {deg}° ({rad} rad)",
+    vectorAngle: "Irányszög: φ = {deg}° ({rad} rad)",
     vectorUnit: "Egységvektor: û = ({ux}; {uy})",
     vectorZeroUnit: "Egységvektor: nincs (nullvektor)",
-    vectorOverlay: "v = ({vx}; {vy}) | |v| = {mag} | α = {deg}°"
+    vectorOverlay: "v = ({vx}; {vy}) | |v| = {mag} | φ = {deg}°"
   },
   physics: {
     maxHeight: "Maximális magasság: {val} m",
@@ -171,15 +185,16 @@ window.LabI18n.registerLocale("hu", {
   topics: {
     "linear-explorer": {
       title: "Lineáris függvény",
-      description: "Állítsd az m meredekséget és a b tengelymetszetet az f(x) = mx + b egyenes, a növekedés és a tengelymetszetek vizsgálatához.",
+      description: "Állítsd az m = tan(φ) meredekséget, a φ hajlásszöget és a b tengelymetszetet az f(x) = mx + b egyenes, a növekedés és a tengelymetszetek vizsgálatához.",
       sliders: {
         m: "m - meredekség",
+        phi: "φ - hajlásszög",
         b: "b - y-tengelymetszet"
       }
     },
     "line-equation": {
       title: "Egyenes egyenlete",
-      description: "Állítsd az m meredekséget és a b tengelymetszetet az y = mx + b egyenes egyenletének és tengelymetszeteinek síkbeli vizsgálatához."
+      description: "Állítsd az m = tan(φ) meredekséget, a φ hajlásszöget és a b tengelymetszetet az y = mx + b egyenes egyenletének és tengelymetszeteinek síkbeli vizsgálatához."
     },
     "quadratic-explorer": {
       title: "Másodfokú függvény",
@@ -227,17 +242,17 @@ window.LabI18n.registerLocale("hu", {
         h: "h - középpont x",
         k: "k - középpont y",
         r: "r - sugár",
-        pointAngle: "α - pont szöge"
+        pointAngle: "φ - pont szöge"
       }
     },
     "vector-explorer": {
       title: "2D vektorok",
-      description: "Húzd a vektor végét vagy állítsd a (vₓ; vᵧ) komponenseket, a |v| hosszt és az α szöget a síkvektorok vizsgálatához és összehasonlításához.",
+      description: "Húzd a vektor végét vagy állítsd a (vₓ; vᵧ) komponenseket, a |v| hosszt és a φ szöget a síkvektorok vizsgálatához és összehasonlításához.",
       sliders: {
         vx: "vₓ - x komponens",
         vy: "vᵧ - y komponens",
         mag: "|v| - hossz",
-        angle: "α - irányszög"
+        angle: "φ - irányszög"
       }
     },
     "exponential-explorer": {
@@ -302,7 +317,7 @@ window.LabI18n.registerLocale("hu", {
         x0: "Kezdőpozíció (x₀)",
         y0: "Kezdőmagasság (y₀ ≥ 0)",
         v0: "Kezdősebesség (v₀)",
-        angle: "Kilövési szög (α)",
+        angle: "Kilövési szög (φ)",
         g: "Gravitáció (g)"
       }
     },

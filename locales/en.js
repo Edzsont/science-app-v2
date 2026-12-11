@@ -31,6 +31,18 @@ window.LabI18n.registerLocale("en", {
     zoomResetAria: "Reset zoom and pan",
     zoomOutTitle: "Zoom out",
     zoomOutAria: "Zoom out",
+    gizmoToggleOn: "Gizmos: On",
+    gizmoToggleOff: "Gizmos: Off",
+    gizmoToggleTitle: "Show or hide on-canvas graph transformation handles",
+    gizmoToggleAria: "Toggle on-canvas graph transformation gizmos",
+    labelsPointToggleOn: "Labels & Point: On",
+    labelsPointToggleOff: "Labels & Point: Off",
+    labelsPointToggleTitle: "Show or hide on-canvas labels and test point",
+    labelsPointToggleAria: "Toggle on-canvas labels and test point",
+    snapGridToggleOn: "Grid Snap: On",
+    snapGridToggleOff: "Grid Snap: Off",
+    snapGridToggleTitle: "Snap temporary graph point to grid points",
+    snapGridToggleAria: "Toggle snap temporary graph point to grid",
     formulaHeading: "Formula",
     parametersHeading: "Parameters",
     liveDetailsHeading: "Live Formula & Details",
@@ -80,6 +92,8 @@ window.LabI18n.registerLocale("en", {
     pointWithDomain: "Point: ({x}; {y}) | Domain: {domain}",
     pointExcludingX: "Point: ({x}; {y}) | x ≠ {vx}",
     slope: "Slope: m = {m}",
+    slopeTangent: "Slope: m = tan(φ) = {m}",
+    inclinationAngle: "Inclination angle: φ = {deg}° ({rad} rad)",
     yIntercept: "y-intercept: (0, {y})",
     xIntercept: "x-intercept: ({x}, 0)",
     xInterceptAll: "x-intercept: All real x",
@@ -136,7 +150,7 @@ window.LabI18n.registerLocale("en", {
     circleCenter: "Center: C({h}; {k})",
     circleRadiusDiameter: "Radius: r = {r} | Diameter: d = {d}",
     circleCircumferenceArea: "Circumference: {c} | Area: {area}",
-    circlePointOn: "Point P: ({x}; {y}) | α = {deg}°",
+    circlePointOn: "Point P: ({x}; {y}) | φ = {deg}°",
     circleXInterceptsTwo: "x-intercepts: ({x1}; 0), ({x2}; 0)",
     circleXInterceptOne: "x-intercept (tangent): ({x}; 0)",
     circleNoXIntercepts: "No x-intercepts",
@@ -146,10 +160,10 @@ window.LabI18n.registerLocale("en", {
     circleOverlay: "C({h}; {k}) | r = {r} | P({x}; {y})",
     vectorComponents: "Components: v = ({vx}; {vy})",
     vectorMagnitude: "Magnitude: |v| = {mag}",
-    vectorAngle: "Direction angle: α = {deg}° ({rad} rad)",
+    vectorAngle: "Direction angle: φ = {deg}° ({rad} rad)",
     vectorUnit: "Unit vector: û = ({ux}; {uy})",
     vectorZeroUnit: "Unit vector: undefined (zero vector)",
-    vectorOverlay: "v = ({vx}; {vy}) | |v| = {mag} | α = {deg}°"
+    vectorOverlay: "v = ({vx}; {vy}) | |v| = {mag} | φ = {deg}°"
   },
   physics: {
     maxHeight: "Max Height: {val} m",
@@ -171,15 +185,16 @@ window.LabI18n.registerLocale("en", {
   topics: {
     "linear-explorer": {
       title: "Linear Function",
-      description: "Adjust slope m and y-intercept b to explore f(x) = mx + b, rate of change, intercepts, and monotonicity.",
+      description: "Adjust slope m = tan(φ), angle φ, and y-intercept b to explore f(x) = mx + b, rate of change, intercepts, and monotonicity.",
       sliders: {
         m: "m - slope",
+        phi: "φ - slope angle",
         b: "b - y-intercept"
       }
     },
     "line-equation": {
       title: "Equation of the Line",
-      description: "Adjust slope m and y-intercept b to explore the line equation y = mx + b, intercepts (0; b) and (-b/m; 0), and line geometry on the plane."
+      description: "Adjust slope m = tan(φ), angle φ, and y-intercept b to explore the line equation y = mx + b, intercepts (0; b) and (-b/m; 0), and line geometry on the plane."
     },
     "quadratic-explorer": {
       title: "Quadratic Function Explorer",
@@ -227,17 +242,17 @@ window.LabI18n.registerLocale("en", {
         h: "h - center x",
         k: "k - center y",
         r: "r - radius",
-        pointAngle: "α - point angle"
+        pointAngle: "φ - point angle"
       }
     },
     "vector-explorer": {
       title: "2D Vectors",
-      description: "Drag the vector tip or adjust components (vₓ; vᵧ), magnitude |v|, and angle α to explore 2D vectors and compare multiple vectors.",
+      description: "Drag the vector tip or adjust components (vₓ; vᵧ), magnitude |v|, and angle φ to explore 2D vectors and compare multiple vectors.",
       sliders: {
         vx: "vₓ - x component",
         vy: "vᵧ - y component",
         mag: "|v| - magnitude",
-        angle: "α - angle"
+        angle: "φ - angle"
       }
     },
     "exponential-explorer": {
@@ -302,7 +317,7 @@ window.LabI18n.registerLocale("en", {
         x0: "Initial Position (x₀)",
         y0: "Initial Height (y₀ ≥ 0)",
         v0: "Initial Speed (v₀)",
-        angle: "Launch Angle (α)",
+        angle: "Launch Angle (φ)",
         g: "Gravity (g)"
       }
     },

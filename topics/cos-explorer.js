@@ -8,6 +8,7 @@
     title: "Cosine (cos)",
     description: "Explore y = A·cos(ωx + φ) + c (or 2πfx + φ) with amplitude A, frequency mode ω / f, phase φ, and vertical shift c.",
     animated: false,
+    axisUnits: { x: "pi" },
     sliders: T.makeTrigSliders("A_amp"),
     onParamChange(p) {
       T.syncFreqMode(p);
@@ -65,9 +66,21 @@
     evaluateAtX(x, p) {
       return p.A * Math.cos(T.getOmega(p) * x + p.phi) + p.c;
     },
+    getTransformGizmo(p) {
+      return T.getWaveTransformGizmo(p);
+    },
+    applyTransformGizmo(handleId, info, p) {
+      return T.applyWaveTransformGizmo(handleId, info, p);
+    },
+    resetTransformAnchor(p) {
+      return T.resetWaveTransformAnchor(p);
+    },
+    getDefaultView(width) {
+      return T.getDefaultWaveView(width);
+    },
     renderBackground(ctx, width, height, view) {
       if (window.renderCoordinateGrid) {
-        window.renderCoordinateGrid(ctx, width, height, view, true);
+        window.renderCoordinateGrid(ctx, width, height, view, true, { xAxisUnit: "pi" });
       }
     },
     renderCurve(ctx, width, height, p, options) {

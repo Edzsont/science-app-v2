@@ -127,7 +127,7 @@
       { id: "h", label: "h - center x", min: -12, max: 12, step: 0.25, default: 0, unit: "" },
       { id: "k", label: "k - center y", min: -12, max: 12, step: 0.25, default: 0, unit: "" },
       { id: "r", label: "r - radius", min: 0.5, max: 15, step: 0.25, default: 4, strictMin: 0.1, unit: "" },
-      { id: "pointAngle", label: "α - point angle", min: 0, max: 360, step: 1, default: 45, strictMin: 0, strictMax: 360, unit: "°" }
+      { id: "pointAngle", label: "φ - point angle", min: 0, max: 360, step: 1, default: 45, strictMin: 0, strictMax: 360, unit: "°" }
     ],
     getDefaultView(width, height, pOrList) {
       const list = Array.isArray(pOrList) && pOrList.length > 0 ? pOrList : [pOrList || {}];
@@ -208,27 +208,13 @@
       ].join("<br>");
     },
     getInteractiveHandles(p) {
-      const c = getCircleParams(p);
       const pt = getPointOnCircle(p);
       return [
-        { id: "point", x: pt.x, y: pt.y, hitRadius: 16, editableLabel: true },
-        { id: "center", x: c.h, y: c.k, hitRadius: 14, editableLabel: false },
-        { id: "radius", x: c.h + c.r, y: c.k, hitRadius: 13, editableLabel: false }
+        { id: "point", x: pt.x, y: pt.y, hitRadius: 16, editableLabel: true }
       ];
     },
-    dragInteractiveHandle(handleId, worldX, worldY, p, view) {
-      const zoom = view && Number.isFinite(view.zoom) ? view.zoom : 1;
+    dragInteractiveHandle(handleId, worldX, worldY, p) {
       const c = getCircleParams(p);
-      if (handleId === "center") {
-        p.h = snapCoord(worldX, zoom);
-        p.k = snapCoord(worldY, zoom);
-        return { paramsChanged: true };
-      }
-      if (handleId === "radius") {
-        const nextR = Math.max(0.1, Math.hypot(worldX - c.h, worldY - c.k));
-        p.r = Math.max(0.1, snapCoord(nextR, zoom));
-        return { paramsChanged: true };
-      }
       if (handleId === "point") {
         if (Math.hypot(worldX - c.h, worldY - c.k) > 1e-6) {
           const rawDeg = (Math.atan2(worldY - c.k, worldX - c.h) * 180) / Math.PI;
@@ -238,13 +224,124 @@
       }
       return { paramsChanged: false };
     },
-    snapToInteractiveCurve(worldX, worldY, p, view, maxPixelDist) {
+    getTransformGizmo(p, view) {
+      const c = getCircleParams(p);
+      const zoom = view && Number.isFinite(view.zoom) ? view.zoom : 1;
+      const scale = 32 * zoom;
+      const rayAngle = -Math.PI / 4;
+      const distPx = Math.max(c.r * scale, 58);
+      return {
+        anchor: { x: c.h, y: c.k },
+        controls: [
+          { id: "anchor", kind: "anchor", readout: `C(${fixNum(c.h)}; ${fixNum(c.k)})` },
+          { id: "shiftX", kind: "shiftX", readout: `h = ${fixNum(c.h)}` },
+          { id: "shiftY", kind: "shiftY", readout: `k = ${fixNum(c.k)}` },
+          {
+            id: "stretchRay",
+            kind: "stretchRay",
+            originX: c.h,
+            originY: c.k,
+            angleRad: rayAngle,
+            distPx,
+            readout: `r = ${fixNum(c.r)}`
+          }
+        ]
+      };
+    },
+    applyTransformGizmo(handleId, info, p) {
+      if (handleId === "anchor") {
+        p.h = info.snapCoord((Number(info.startParams.h) || 0) + info.dxWorld, 0.05);
+        p.k = info.snapCoord((Number(info.startParams.k) || 0) + info.dyWorld, 0.05);
+        return { paramsChanged: true };
+      }
+      if (handleId === "shiftX") {
+        p.h = info.snapCoord((Number(info.startParams.h) || 0) + info.dxWorld, 0.05);
+        return { paramsChanged: true };
+      }
+      if (handleId === "shiftY") {
+        p.k = info.snapCoord((Number(info.startParams.k) || 0) + info.dyWorld, 0.05);
+        return { paramsChanged: true };
+      }
+      if (handleId === "stretchRay") {
+        const rayAngle = -Math.PI / 4;
+        const ux = Math.cos(rayAngle);
+        const uy = Math.sin(rayAngle);
+        const deltaR = info.dxWorld * ux + info.dyWorld * uy;
+        const startR = Math.max(0.1, Number(info.startParams.r) || 4);
+        p.r = Math.max(0.1, info.snapCoord(startR + deltaR, 0.05));
+        return { paramsChanged: true };
+      }
+      return { paramsChanged: false };
+    },
+    resetTransformAnchor(p) {
+      p.h = 0;
+      p.k = 0;
+      return { paramsChanged: true };
+    },
+    snapToInteractiveCurve(worldX, worldY, p, view, maxPixelDistOrOpts) {
+      const opts = maxPixelDistOrOpts && typeof maxPixelDistOrOpts === "object"
+        ? maxPixelDistOrOpts
+        : { maxPixelDist: maxPixelDistOrOpts };
+      const maxPixelDist = opts.maxPixelDist;
+      const snapToGrid = Boolean(opts.snapToGrid);
       const c = getCircleParams(p);
       const scale = 32 * (view && Number.isFinite(view.zoom) ? view.zoom : 1);
       const d = Math.hypot(worldX - c.h, worldY - c.k);
       if (d < 1e-6) return null;
       const pixDist = Math.abs(d - c.r) * scale;
       if (maxPixelDist !== undefined && pixDist > maxPixelDist) return null;
+
+      if (snapToGrid && window.LabCore && window.LabCore.canvas && typeof window.LabCore.canvas.getGridSteps === "function") {
+        const { stepX, stepY } = window.LabCore.canvas.getGridSteps(scale, this);
+        const searchR = Math.max(stepX, stepY) * 1.5 + (maxPixelDist || 22) / scale;
+        const candidates = [];
+        const kxStart = Math.floor((worldX - searchR) / stepX);
+        const kxEnd = Math.ceil((worldX + searchR) / stepX);
+        for (let kx = kxStart; kx <= kxEnd; kx++) {
+          const xg = kx * stepX;
+          const dx = xg - c.h;
+          if (Math.abs(dx) <= c.r + 1e-7) {
+            const dy = Math.sqrt(Math.max(0, c.r * c.r - dx * dx));
+            candidates.push({ x: xg, y: c.k + dy });
+            if (dy > 1e-7) candidates.push({ x: xg, y: c.k - dy });
+          }
+        }
+        const kyStart = Math.floor((worldY - searchR) / stepY);
+        const kyEnd = Math.ceil((worldY + searchR) / stepY);
+        for (let ky = kyStart; ky <= kyEnd; ky++) {
+          const yg = ky * stepY;
+          const dy = yg - c.k;
+          if (Math.abs(dy) <= c.r + 1e-7) {
+            const dx = Math.sqrt(Math.max(0, c.r * c.r - dy * dy));
+            candidates.push({ x: c.h + dx, y: yg });
+            if (dx > 1e-7) candidates.push({ x: c.h - dx, y: yg });
+          }
+        }
+        let best = null;
+        let bestScore = Infinity;
+        candidates.forEach(pt => {
+          const distPx = Math.hypot(pt.x - worldX, pt.y - worldY) * scale;
+          const onX = Math.abs(pt.x / stepX - Math.round(pt.x / stepX)) < 1e-3;
+          const onY = Math.abs(pt.y / stepY - Math.round(pt.y / stepY)) < 1e-3;
+          const score = distPx - (onX && onY ? 8 : 0);
+          if (score < bestScore) {
+            bestScore = score;
+            best = pt;
+          }
+        });
+        if (best) {
+          const rawDeg = (Math.atan2(best.y - c.k, best.x - c.h) * 180) / Math.PI;
+          const deg = Math.round(normalizeDeg(rawDeg) * 100) / 100;
+          return {
+            handleId: "point",
+            x: best.x,
+            y: best.y,
+            deg,
+            dist: pixDist
+          };
+        }
+      }
+
       const rawDeg = (Math.atan2(worldY - c.k, worldX - c.h) * 180) / Math.PI;
       const deg = Math.round(normalizeDeg(rawDeg) * 10) / 10;
       const rad = (deg * Math.PI) / 180;
@@ -317,8 +414,6 @@
       const radiusPx = c.r * scale;
       const pointPx = cx + pt.x * scale;
       const pointPy = cy - pt.y * scale;
-      const gripPx = cx + (c.h + c.r) * scale;
-      const gripPy = centerPy;
 
       // Subtle translucent interior wash for active circle
       ctx.save();
@@ -335,8 +430,13 @@
       ctx.stroke();
       ctx.restore();
 
-      if (isActive) {
-        // Dashed radius line from C to P(x; y) and subtle guide to east radius grip
+      const canvasEngine = window.LabCore && window.LabCore.canvas;
+      const vis = canvasEngine && typeof canvasEngine.getAnnotationVisibility === "function"
+        ? canvasEngine.getAnnotationVisibility()
+        : { showPoint: true, showLabels: true };
+
+      if (isActive && vis.showLabels) {
+        // Dashed radius line from C to P(x; y)
         ctx.save();
         ctx.strokeStyle = plotColor;
         ctx.globalAlpha = 0.52;
@@ -345,13 +445,6 @@
         ctx.beginPath();
         ctx.moveTo(centerPx, centerPy);
         ctx.lineTo(pointPx, pointPy);
-        ctx.stroke();
-
-        ctx.globalAlpha = 0.25;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(centerPx, centerPy);
-        ctx.lineTo(gripPx, gripPy);
         ctx.stroke();
         ctx.restore();
 
@@ -370,42 +463,30 @@
             { align: "center", valign: "above", anchorRadius: 4 }
           );
         }
-
-        // Radius resize square handle at (h + r, k)
-        const rEmph = hoveredHandleId === "radius" || draggingHandleId === "radius";
-        const rSize = rEmph ? 11 : 9;
-        ctx.save();
-        ctx.fillStyle = isLight ? "#ffffff" : "#0b1120";
-        ctx.strokeStyle = plotColor;
-        ctx.lineWidth = rEmph ? 2.4 : 1.8;
-        ctx.fillRect(gripPx - rSize / 2, gripPy - rSize / 2, rSize, rSize);
-        ctx.strokeRect(gripPx - rSize / 2, gripPy - rSize / 2, rSize, rSize);
-        ctx.restore();
       }
 
-      // Center handle C(h; k)
-      const cEmph = isActive && (hoveredHandleId === "center" || draggingHandleId === "center");
-      const cRad = cEmph ? 7.2 : isActive ? 5.6 : 4.2;
+      // Center marker C(h; k)
+      const cRad = isActive ? 4.8 : 3.8;
       ctx.save();
-      ctx.globalAlpha = isActive || cEmph ? 1 : 0.78;
+      ctx.globalAlpha = isActive ? 1 : 0.74;
       ctx.fillStyle = isLight ? "#ffffff" : "#0b1120";
       ctx.beginPath();
-      ctx.arc(centerPx, centerPy, cRad + 2, 0, Math.PI * 2);
+      ctx.arc(centerPx, centerPy, cRad + 1.5, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.strokeStyle = plotColor;
-      ctx.lineWidth = cEmph ? 2.4 : 1.9;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.arc(centerPx, centerPy, cRad, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.fillStyle = plotColor;
       ctx.beginPath();
-      ctx.arc(centerPx, centerPy, 2.3, 0, Math.PI * 2);
+      ctx.arc(centerPx, centerPy, 2.1, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      if (isActive) {
+      if (isActive && vis.showLabels) {
         drawCircleMarkerLabel(
           ctx,
           width,
@@ -414,7 +495,7 @@
           centerPy,
           `C(${fixNum(c.h)}; ${fixNum(c.k)})`,
           plotColor,
-          { align: "center", valign: "below", anchorRadius: cRad + 2 }
+          { align: "center", valign: "below", anchorRadius: cRad + 4 }
         );
       }
 

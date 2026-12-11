@@ -90,6 +90,45 @@ window.registerTopic({
     const dx = x + p.b;
     return p.a * dx * dx + p.c;
   },
+  getTransformGizmo(p) {
+    const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
+    const ax = -p.b;
+    const ay = p.c;
+    return {
+      anchor: { x: ax, y: ay },
+      controls: [
+        { id: "anchor", kind: "anchor", readout: `(${fix(ax)}; ${fix(ay)})` },
+        { id: "shiftX", kind: "shiftX", readout: `b = ${fix(p.b)}` },
+        { id: "shiftY", kind: "shiftY", readout: `c = ${fix(p.c)}` },
+        { id: "stretchY", kind: "stretchY", offsetX: -44, offsetY: 0, readout: `a = ${fix(p.a)}` }
+      ]
+    };
+  },
+  applyTransformGizmo(handleId, info, p) {
+    if (handleId === "anchor") {
+      p.b = info.snapCoord(info.startParams.b - info.dxWorld);
+      p.c = info.snapCoord(info.startParams.c + info.dyWorld);
+      return { paramsChanged: true };
+    }
+    if (handleId === "shiftX") {
+      p.b = info.snapCoord(info.startParams.b - info.dxWorld);
+      return { paramsChanged: true };
+    }
+    if (handleId === "shiftY") {
+      p.c = info.snapCoord(info.startParams.c + info.dyWorld);
+      return { paramsChanged: true };
+    }
+    if (handleId === "stretchY") {
+      p.a = info.snapCoord(info.startParams.a + info.dyPx / 50, 0.05);
+      return { paramsChanged: true };
+    }
+    return { paramsChanged: false };
+  },
+  resetTransformAnchor(p) {
+    p.b = 0;
+    p.c = 0;
+    return { paramsChanged: true };
+  },
   renderBackground(ctx, width, height, view) {
     if (window.renderCoordinateGrid) {
       window.renderCoordinateGrid(ctx, width, height, view, true);

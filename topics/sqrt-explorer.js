@@ -144,6 +144,48 @@ window.registerTopic({
     if (rad < 0) return p.c;
     return p.a * Math.sqrt(rad) + p.c;
   },
+  getTransformGizmo(p) {
+    const fix = (n) => (window.formatLabFixed ? window.formatLabFixed(n, 2) : Number(n).toFixed(2));
+    const sx = -p.b / (p.signX || 1);
+    const sy = p.c;
+    return {
+      anchor: { x: sx, y: sy },
+      controls: [
+        { id: "anchor", kind: "anchor", readout: `(${fix(sx)}; ${fix(sy)})` },
+        { id: "shiftX", kind: "shiftX", readout: `b = ${fix(p.b)}` },
+        { id: "shiftY", kind: "shiftY", readout: `c = ${fix(p.c)}` },
+        { id: "stretchY", kind: "stretchY", offsetX: -44, offsetY: 0, readout: `a = ${fix(p.a)}` }
+      ]
+    };
+  },
+  applyTransformGizmo(handleId, info, p) {
+    if (handleId === "anchor") {
+      p.b = info.snapCoord(info.startParams.b - info.startParams.signX * info.dxWorld);
+      p.c = info.snapCoord(info.startParams.c + info.dyWorld);
+      return { paramsChanged: true };
+    }
+    if (handleId === "shiftX") {
+      p.b = info.snapCoord(info.startParams.b - info.startParams.signX * info.dxWorld);
+      return { paramsChanged: true };
+    }
+    if (handleId === "shiftY") {
+      p.c = info.snapCoord(info.startParams.c + info.dyWorld);
+      return { paramsChanged: true };
+    }
+    if (handleId === "stretchY") {
+      p.a = info.snapCoord(info.startParams.a + info.dyPx / 45, 0.05);
+      if (typeof this.onParamChange === "function") {
+        this.onParamChange(p);
+      }
+      return { paramsChanged: true };
+    }
+    return { paramsChanged: false };
+  },
+  resetTransformAnchor(p) {
+    p.b = 0;
+    p.c = 0;
+    return { paramsChanged: true };
+  },
   renderBackground(ctx, width, height, view) {
     if (window.renderCoordinateGrid) {
       window.renderCoordinateGrid(ctx, width, height, view, true);

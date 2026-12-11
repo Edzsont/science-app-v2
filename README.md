@@ -4,7 +4,7 @@ An interactive, zero-build-step vanilla HTML, CSS, and JavaScript web applicatio
 
 ## Features
 
-- **3-Column Workspace**: Collapsible topic navigation sidebar, interactive HiDPI 2D Canvas stage with `5%–5000%` zoom, auto-framed `1:1` coordinate grids across both math explorers and physics simulations, RMB desktop panning, laptop touchpad two-finger panning & pinch-to-zoom, touchscreen two-finger panning & pinch-to-zoom, hover curve coordinate probes with LMB click-and-drag snapping, 2D closest-point steep-curve dragging, direct geometric handle manipulation, and inline editable `(x; y)` point pills, plus an inspector panel with generic formula, multi-tab parameters, plot colors, and live calculated properties.
+- **3-Column Workspace**: Collapsible topic navigation sidebar, interactive HiDPI 2D Canvas stage with `5%–5000%` zoom, auto-framed `1:1` coordinate grids across both math explorers and physics simulations, RMB desktop panning, laptop touchpad two-finger panning & pinch-to-zoom, touchscreen two-finger panning & pinch-to-zoom, unified on-canvas graph transformation gizmos (drag anchor, horizontal/vertical shift arrows, bidirectional stretch arrows, and slope/launch/vector rotation handles) with an on-canvas Show/Hide toggle, hover curve coordinate probes with LMB click-and-drag snapping, 2D closest-point steep-curve dragging, direct geometric handle manipulation, and inline editable `(x; y)` point pills, plus an inspector panel with generic formula, multi-tab parameters, plot colors, and live calculated properties.
 - **17 Interactive Topics Organized by Mathematics & Physics**:
   - **Mathematics — Functions**: Linear (`f(x) = mx + b`), Quadratic (vertex form), Square Root (with `±a`/`±x` switches), n-th Polynomial, Reciprocal (`1/x`), Exponential, and Logarithmic.
   - **Mathematics — Coordinate Geometry**: Equation of the Line (`y = mx + b`, sharing the interactive Linear explorer with Coordinate Geometry framing), Circle (draggable center `C(h; k)`, radius grip `r`, perimeter point `P(x; y)`), and 2D Vectors (draggable tip `(vₓ; vᵧ)`, coupled magnitude `|v|` and angle `α`, orthogonal legs).
@@ -25,6 +25,7 @@ An interactive, zero-build-step vanilla HTML, CSS, and JavaScript web applicatio
 ├── core/
 │   ├── lab-utils.js             # Shared formatting (formatLabNum/formatLabFixed), KaTeX caching, theme colors
 │   ├── canvas-engine.js         # Bounded grid rendering, asymptotes, curve point badges, adaptive wave sampling
+│   ├── gizmo-engine.js          # Unified on-canvas transformation gizmos (anchor, H/V shift, stretch, rotate)
 │   ├── point-editor.js          # Inline (x; y) coordinate editor with safe-coordinate and auto-centering guards
 │   └── calc-drawer.js           # Collapsible Math.js scientific calculator drawer & clickable history
 ├── i18n.js                      # Localization engine (LabI18n, t(key, vars), DOM binding, browser detection)
@@ -97,6 +98,7 @@ Then open `http://localhost:3000`.
 | `mathPhysicsLab.activeTopicId` | Restores the last selected topic across reloads (alongside URL `#hash`). |
 | `mathPhysicsLab.sidebarGroups` | Persists expanded/collapsed state of sidebar family submenus keyed by stable `categoryKey`. |
 | `mathPhysicsLab.plotColor.<topicId>` | Saves the custom/preset curve color per topic. |
+| `mathPhysicsLab.showGizmo` | Persists `"true"` or `"false"` visibility preference for on-canvas transformation gizmos. |
 
 ## History
 
@@ -114,3 +116,4 @@ Then open `http://localhost:3000`.
 - **Multi-Tab Projectile Launches, Trajectory Scrubbing & Position Editing**: Enabled multi-tab launch comparison in Projectile Motion with synchronized takeoff/looping once all projectiles land, active-tab-only markers and coordinate pills, stopped/paused 2D trajectory scrubbing by dragging the projectile or arc, and inline `(x; y)` coordinate editing solved along the active trajectory (nearest time branch for `y`), plus Spacebar play/pause toggling.
 - **Coordinate Geometry Circles & 2D Vectors**: Added `circle-explorer.js` and `vector-explorer.js` with multi-tab comparison, direct canvas handle dragging (circle center, radius grip, perimeter point, and vector tip), coupled Cartesian/polar vector controls, and inline editable `(x; y)` pills.
 - **Mathematics & Physics Taxonomy Reorganization**: Grouped navigation into collapsible **Mathematics** (expanded by default with **Functions**, **Coordinate Geometry**, and **Trigonometry**) and **Physics** (collapsed by default) subject drawers, supporting shared overlapping entries such as *Linear Function* (`f(x) = mx + b`) and *Equation of the Line* (`y = mx + b`).
+- **Unified On-Canvas Transformation Gizmos**: Added `core/gizmo-engine.js` and an on-canvas Show/Hide Gizmos toggle (`mathPhysicsLab.showGizmo`) across all 17 Math and Physics topics, providing anchor dragging, horizontal/vertical shift arrows, bidirectional stretch arrows (`↕` / `↔` / ray-aligned), and rotation arc handles on Linear/Line Equation, Projectile Motion, and 2D Vectors.

@@ -89,9 +89,12 @@
       typeof document !== "undefined" &&
       document.documentElement.dataset.theme === "light";
 
+    const baseFont = "600 11px monospace";
     ctx.save();
-    ctx.font = "600 11px monospace";
-    const textW = ctx.measureText(text).width;
+    ctx.font = baseFont;
+    const textW = typeof canvasEngine.measureRichBadgeText === "function"
+      ? canvasEngine.measureRichBadgeText(ctx, text, baseFont)
+      : ctx.measureText(text).width;
     const padX = 6;
     const boxW = textW + padX * 2;
     const boxH = 19;
@@ -125,7 +128,11 @@
     ctx.globalAlpha = 0.98;
     ctx.fillStyle = isLight ? "#0f172a" : "#e2e8f0";
     ctx.textBaseline = "middle";
-    ctx.fillText(text, placed.lx + padX, placed.ly + boxH / 2 + 0.5);
+    if (typeof canvasEngine.fillRichBadgeText === "function") {
+      canvasEngine.fillRichBadgeText(ctx, text, placed.lx + padX, placed.ly + boxH / 2 + 0.5, baseFont);
+    } else {
+      ctx.fillText(text, placed.lx + padX, placed.ly + boxH / 2 + 0.5);
+    }
     ctx.restore();
   }
 
@@ -137,15 +144,15 @@
     defaultColor: "#34d399",
     genericFormula: [
       String.raw`\vec{v} = \begin{pmatrix} v_x \\ v_y \end{pmatrix}`,
-      String.raw`|\vec{v}| = \sqrt{v_x^2 + v_y^2}, \quad \alpha = \operatorname{atan2}(v_y, v_x)`
+      String.raw`|\vec{v}| = \sqrt{v_x^2 + v_y^2}, \quad \varphi = \operatorname{atan2}(v_y, v_x)`
     ].join("\n"),
-    description: "Drag the vector tip or adjust components (vₓ; vᵧ), magnitude |v|, and angle α to explore 2D vectors and compare multiple vectors.",
+    description: "Drag the vector tip or adjust components (vₓ; vᵧ), magnitude |v|, and angle φ to explore 2D vectors and compare multiple vectors.",
     animated: false,
     sliders: [
       { id: "vx", label: "vₓ - x component", min: -12, max: 12, step: 0.1, default: 4, unit: "" },
       { id: "vy", label: "vᵧ - y component", min: -12, max: 12, step: 0.1, default: 3, unit: "" },
       { id: "mag", label: "|v| - magnitude", min: 0, max: 17, step: 0.1, default: 5, strictMin: 0, unit: "" },
-      { id: "angle", label: "α - angle", min: -180, max: 180, step: 1, default: 36.87, strictMin: -180, strictMax: 180, unit: "°" }
+      { id: "angle", label: "φ - angle", min: -180, max: 180, step: 1, default: 36.87, strictMin: -180, strictMax: 180, unit: "°" }
     ],
     onParamChange(p) {
       syncCoupledParams(p);
@@ -225,6 +232,89 @@
       syncFromCartesian(p);
       return { valid: true, x: p.vx, y: p.vy, paramsChanged: true };
     },
+    getTransformGizmo(p, view) {
+      const v = getVectorMetrics(p);
+      const zoom = view && Number.isFinite(view.zoom) ? view.zoom : 1;
+      const scale = 32 * zoom;
+      const lenPx = v.mag * scale;
+      const nearEast = Math.abs(Math.sin(v.rad)) < 0.35 && Math.cos(v.rad) > 0;
+      const stretchDistPx = nearEast ? lenPx + 78 : Math.max(lenPx + 36, 68);
+      const rotRadiusPx = Math.max(Math.min(lenPx * 0.68, 92), 46);
+      return {
+        anchor: { x: v.vx, y: v.vy },
+        controls: [
+          { id: "anchor", kind: "anchor", readout: `v = (${fixNum(v.vx)}; ${fixNum(v.vy)})` },
+          { id: "shiftX", kind: "shiftX", readout: `vₓ = ${fixNum(v.vx)}` },
+          { id: "shiftY", kind: "shiftY", readout: `vᵧ = ${fixNum(v.vy)}` },
+          {
+            id: "stretchRay",
+            kind: "stretchRay",
+            originX: 0,
+            originY: 0,
+            angleRad: v.rad,
+            distPx: stretchDistPx,
+            readout: `|v| = ${fixNum(v.mag)}`
+          },
+          {
+            id: "rotate",
+            kind: "rotate",
+            pivotX: 0,
+            pivotY: 0,
+            angleRad: v.rad,
+            radiusPx: rotRadiusPx,
+            readout: `φ = ${fixNum(v.deg, 1)}°`
+          }
+        ]
+      };
+    },
+    applyTransformGizmo(handleId, info, p) {
+      if (handleId === "anchor") {
+        p.vx = info.snapCoord((Number(info.startParams.vx) || 0) + info.dxWorld, 0.05);
+        p.vy = info.snapCoord((Number(info.startParams.vy) || 0) + info.dyWorld, 0.05);
+        syncFromCartesian(p);
+        return { paramsChanged: true };
+      }
+      if (handleId === "shiftX") {
+        p.vx = info.snapCoord((Number(info.startParams.vx) || 0) + info.dxWorld, 0.05);
+        syncFromCartesian(p);
+        return { paramsChanged: true };
+      }
+      if (handleId === "shiftY") {
+        p.vy = info.snapCoord((Number(info.startParams.vy) || 0) + info.dyWorld, 0.05);
+        syncFromCartesian(p);
+        return { paramsChanged: true };
+      }
+      if (handleId === "stretchRay") {
+        const startVx = Number(info.startParams.vx) || 0;
+        const startVy = Number(info.startParams.vy) || 0;
+        const startMag = Math.hypot(startVx, startVy);
+        const startRad = startMag > 1e-9
+          ? Math.atan2(startVy, startVx)
+          : ((Number(info.startParams.angle) || 0) * Math.PI) / 180;
+        const ux = Math.cos(startRad);
+        const uy = Math.sin(startRad);
+        const deltaMag = info.dxWorld * ux + info.dyWorld * uy;
+        p.mag = Math.max(0, info.snapCoord(startMag + deltaMag, 0.05));
+        p.angle = Number(((startRad * 180) / Math.PI).toFixed(2));
+        syncFromPolar(p);
+        return { paramsChanged: true };
+      }
+      if (handleId === "rotate") {
+        if (Math.hypot(info.worldX, info.worldY) < 1e-6) return { paramsChanged: false };
+        const deg = (Math.atan2(info.worldY, info.worldX) * 180) / Math.PI;
+        const startVx = Number(info.startParams.vx) || 0;
+        const startVy = Number(info.startParams.vy) || 0;
+        const startMag = Math.hypot(startVx, startVy);
+        p.mag = Number((startMag > 1e-9 ? startMag : (Number(info.startParams.mag) || 0)).toFixed(3));
+        p.angle = Math.round(deg * 10) / 10;
+        syncFromPolar(p);
+        return { paramsChanged: true };
+      }
+      return { paramsChanged: false };
+    },
+    resetTransformAnchor() {
+      return { paramsChanged: false };
+    },
     renderBackground(ctx, width, height, view) {
       if (window.renderCoordinateGrid) {
         window.renderCoordinateGrid(ctx, width, height, view, true);
@@ -249,6 +339,11 @@
       const tipPx = cx + v.vx * scale;
       const tipPy = cy - v.vy * scale;
       const lenPx = Math.hypot(tipPx - cx, tipPy - cy);
+
+      const canvasEngine = window.LabCore && window.LabCore.canvas;
+      const vis = canvasEngine && typeof canvasEngine.getAnnotationVisibility === "function"
+        ? canvasEngine.getAnnotationVisibility()
+        : { showPoint: true, showLabels: true };
 
       if (isActive) {
         // Orthogonal projection legs (0,0) -> (vx, 0) -> (vx, vy)
@@ -281,7 +376,7 @@
           }
           ctx.restore();
 
-          if (legX >= 42) {
+          if (vis.showLabels && legX >= 42) {
             drawVectorBadge(
               ctx,
               width,
@@ -293,7 +388,7 @@
               { align: "center", valign: v.vy >= 0 ? "below" : "above", anchorRadius: 5 }
             );
           }
-          if (legY >= 42) {
+          if (vis.showLabels && legY >= 42) {
             drawVectorBadge(
               ctx,
               width,
@@ -319,18 +414,20 @@
           ctx.stroke();
           ctx.restore();
 
-          const bisectorAngle = -v.rad / 2;
-          const lblR = arcR + 14;
-          drawVectorBadge(
-            ctx,
-            width,
-            height,
-            cx + lblR * Math.cos(bisectorAngle),
-            cy + lblR * Math.sin(bisectorAngle),
-            `α = ${fixNum(v.deg, 1)}°`,
-            plotColor,
-            { align: "center", valign: "middle", anchorRadius: 4 }
-          );
+          if (vis.showLabels) {
+            const bisectorAngle = -v.rad / 2;
+            const lblR = arcR + 14;
+            drawVectorBadge(
+              ctx,
+              width,
+              height,
+              cx + lblR * Math.cos(bisectorAngle),
+              cy + lblR * Math.sin(bisectorAngle),
+              `φ = ${fixNum(v.deg, 1)}°`,
+              plotColor,
+              { align: "center", valign: "middle", anchorRadius: 4 }
+            );
+          }
         }
       }
 
@@ -382,7 +479,7 @@
 
       // Magnitude midpoint badge & active tip inline-editable pill
       if (isActive) {
-        if (lenPx >= 64) {
+        if (vis.showLabels && lenPx >= 64) {
           drawVectorBadge(
             ctx,
             width,
@@ -395,7 +492,6 @@
           );
         }
 
-        const canvasEngine = window.LabCore && window.LabCore.canvas;
         if (canvasEngine && typeof canvasEngine.renderMovingObjectLabel === "function") {
           canvasEngine.renderMovingObjectLabel(ctx, width, height, {
             x: v.vx,

@@ -1,6 +1,6 @@
 (function () {
-  const { utils, canvas: canvasEngine, pointEditor: pointEditorModule, calc: calcModule } = window.LabCore;
-  const { t, translateOrFallback, parseNumericInput, renderMathTo } = utils;
+  const { utils, canvas: canvasEngine, gizmo: gizmoModule, pointEditor: pointEditorModule, calc: calcModule } = window.LabCore;
+  const { t, translateOrFallback, parseNumericInput, renderMathTo, setTextWithPhi, upgradePhiTextNodes } = utils;
 
   const canvas = document.getElementById("labCanvas");
   const ctx = canvas.getContext("2d");
@@ -17,6 +17,13 @@
   const paramTabsBar = document.getElementById("paramTabsBar");
   const overlayReadout = document.getElementById("canvasOverlayReadout");
   const canvasFormulaOverlay = document.getElementById("canvasFormulaOverlay");
+  const canvasGizmoControls = document.getElementById("canvasGizmoControls");
+  const gizmoToggleBtn = document.getElementById("gizmoToggleBtn");
+  const gizmoToggleText = document.getElementById("gizmoToggleText");
+  const labelsPointToggleBtn = document.getElementById("labelsPointToggleBtn");
+  const labelsPointToggleText = document.getElementById("labelsPointToggleText");
+  const snapGridToggleBtn = document.getElementById("snapGridToggleBtn");
+  const snapGridToggleText = document.getElementById("snapGridToggleText");
   const canvasZoomControls = document.getElementById("canvasZoomControls");
   const zoomInBtn = document.getElementById("zoomInBtn");
   const zoomResetBtn = document.getElementById("zoomResetBtn");
@@ -36,6 +43,9 @@
   const STORAGE_KEY = "mathPhysicsLab.activeTopicId";
   const SIDEBAR_GROUPS_KEY = "mathPhysicsLab.sidebarGroups";
   const THEME_STORAGE_KEY = "mathPhysicsLab.theme";
+  const GIZMO_STORAGE_KEY = "mathPhysicsLab.showGizmo";
+  const LABELS_POINT_STORAGE_KEY = "mathPhysicsLab.showLabelsAndPoint";
+  const GRID_SNAP_STORAGE_KEY = "mathPhysicsLab.snapPointToGrid";
   const COLOR_STORAGE_PREFIX = "mathPhysicsLab.plotColor.";
   const PRESET_COLORS = [
     "#38bdf8", // Sky Blue
@@ -73,8 +83,8 @@
   let isDraggingRangeSlider = false;
   let hasPendingLiveDetailsUpdate = false;
 
-  // Pointer & touch gesture state (RMB desktop pan, 2-finger touch pan, LMB point edit / scrub)
-  let panMode = null; // null | "rmb" | "touch2"
+  // Pointer & touch gesture state (RMB/MMB desktop pan, 2-finger touch pan, LMB point edit / scrub)
+  let panMode = null; // null | "mousePan" | "touch2"
   let draggingTabIndex = -1;
   let draggingHandleId = null;
   let draggingSimTime = false;
@@ -82,6 +92,32 @@
   let hoveredHandleId = null;
   let hoveredLabelTabIndex = -1;
   let hoverCurvePoint = null;
+  let showTransformGizmo = (function () {
+    try {
+      return localStorage.getItem(GIZMO_STORAGE_KEY) !== "false";
+    } catch (_) {
+      return true;
+    }
+  })();
+  let showLabelsAndPoint = (function () {
+    try {
+      return localStorage.getItem(LABELS_POINT_STORAGE_KEY) !== "false";
+    } catch (_) {
+      return true;
+    }
+  })();
+  let snapPointToGrid = (function () {
+    try {
+      return localStorage.getItem(GRID_SNAP_STORAGE_KEY) === "true";
+    } catch (_) {
+      return false;
+    }
+  })();
+  let hoveredGizmoHandleId = null;
+  let hoveredGizmoCursor = null;
+  let draggingGizmoHandleId = null;
+  let gizmoDragState = null;
+  let lastAnchorTap = null;
   let panLastX = 0;
   let panLastY = 0;
   let pinchLastDist = 0;
@@ -324,7 +360,7 @@
     }
     const parentRect = canvas.parentElement.getBoundingClientRect();
     const rects = [];
-    [overlayReadout, canvasFormulaOverlay, canvasZoomControls].forEach(el => {
+    [overlayReadout, canvasFormulaOverlay, canvasGizmoControls, canvasZoomControls].forEach(el => {
       if (!el) return;
       const r = el.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) {
@@ -774,7 +810,142 @@
     );
   }
 
+  function supportsTransformGizmo(topic) {
+    return Boolean(
+      topic &&
+      gizmoModule &&
+      typeof topic.getTransformGizmo === "function" &&
+      typeof topic.applyTransformGizmo === "function"
+    );
+  }
+
+  function updateSnapGridToggleUI() {
+    const visible = supportsCoordinateZoom(activeTopic) && showLabelsAndPoint;
+    if (snapGridToggleBtn) {
+      snapGridToggleBtn.style.display = visible ? "inline-flex" : "none";
+      snapGridToggleBtn.classList.toggle("active", snapPointToGrid);
+      snapGridToggleBtn.setAttribute("aria-pressed", String(snapPointToGrid));
+      snapGridToggleBtn.title = t("ui.snapGridToggleTitle");
+      snapGridToggleBtn.setAttribute("aria-label", t("ui.snapGridToggleAria"));
+    }
+    if (snapGridToggleText) {
+      snapGridToggleText.textContent = snapPointToGrid
+        ? t("ui.snapGridToggleOn")
+        : t("ui.snapGridToggleOff");
+    }
+  }
+
+  function updateLabelsPointToggleUI() {
+    const hasZoom = supportsCoordinateZoom(activeTopic);
+    if (labelsPointToggleBtn) {
+      labelsPointToggleBtn.style.display = hasZoom ? "inline-flex" : "none";
+      labelsPointToggleBtn.classList.toggle("active", showLabelsAndPoint);
+      labelsPointToggleBtn.setAttribute("aria-pressed", String(showLabelsAndPoint));
+      labelsPointToggleBtn.title = t("ui.labelsPointToggleTitle");
+      labelsPointToggleBtn.setAttribute("aria-label", t("ui.labelsPointToggleAria"));
+    }
+    if (labelsPointToggleText) {
+      labelsPointToggleText.textContent = showLabelsAndPoint
+        ? t("ui.labelsPointToggleOn")
+        : t("ui.labelsPointToggleOff");
+    }
+    updateSnapGridToggleUI();
+  }
+
+  function updateGizmoToggleUI() {
+    const hasZoom = supportsCoordinateZoom(activeTopic);
+    const hasGizmo = hasZoom && supportsTransformGizmo(activeTopic);
+    if (canvasGizmoControls) {
+      canvasGizmoControls.style.display = hasZoom ? "flex" : "none";
+    }
+    if (gizmoToggleBtn) {
+      gizmoToggleBtn.style.display = hasGizmo ? "inline-flex" : "none";
+      gizmoToggleBtn.classList.toggle("active", showTransformGizmo);
+      gizmoToggleBtn.setAttribute("aria-pressed", String(showTransformGizmo));
+      gizmoToggleBtn.title = t("ui.gizmoToggleTitle");
+      gizmoToggleBtn.setAttribute("aria-label", t("ui.gizmoToggleAria"));
+    }
+    if (gizmoToggleText) {
+      gizmoToggleText.textContent = showTransformGizmo ? t("ui.gizmoToggleOn") : t("ui.gizmoToggleOff");
+    }
+    updateLabelsPointToggleUI();
+    updateCanvasHudAvoidRects();
+  }
+
+  function setShowTransformGizmo(nextVal) {
+    showTransformGizmo = Boolean(nextVal);
+    try {
+      localStorage.setItem(GIZMO_STORAGE_KEY, String(showTransformGizmo));
+    } catch (_) {}
+    if (!showTransformGizmo) {
+      lastAnchorTap = null;
+      hoveredGizmoHandleId = null;
+      hoveredGizmoCursor = null;
+      if (draggingGizmoHandleId) {
+        draggingGizmoHandleId = null;
+        gizmoDragState = null;
+        draggingTabIndex = -1;
+      }
+    }
+    updateGizmoToggleUI();
+    updateIdleCursor();
+    requestRender();
+  }
+
+  function setShowLabelsAndPoint(nextVal) {
+    showLabelsAndPoint = Boolean(nextVal);
+    try {
+      localStorage.setItem(LABELS_POINT_STORAGE_KEY, String(showLabelsAndPoint));
+    } catch (_) {}
+    if (!showLabelsAndPoint) {
+      pointEditorCtrl.close();
+      hoveredLabelTabIndex = -1;
+      hoverCurvePoint = null;
+      if (activeTopic && activeTopic.id === "circle-explorer" && hoveredHandleId === "point") {
+        hoveredHandleId = null;
+        hoveredTabIndex = -1;
+      }
+    }
+    updateLabelsPointToggleUI();
+    updateCanvasHudAvoidRects();
+    updateIdleCursor();
+    requestRender();
+  }
+
+  function setSnapPointToGrid(nextVal) {
+    snapPointToGrid = Boolean(nextVal);
+    try {
+      localStorage.setItem(GRID_SNAP_STORAGE_KEY, String(snapPointToGrid));
+    } catch (_) {}
+    hoverCurvePoint = null;
+    updateSnapGridToggleUI();
+    updateCanvasHudAvoidRects();
+    requestRender();
+  }
+
+  if (gizmoToggleBtn) {
+    gizmoToggleBtn.addEventListener("click", () => {
+      setShowTransformGizmo(!showTransformGizmo);
+    });
+  }
+
+  if (labelsPointToggleBtn) {
+    labelsPointToggleBtn.addEventListener("click", () => {
+      setShowLabelsAndPoint(!showLabelsAndPoint);
+    });
+  }
+
+  if (snapGridToggleBtn) {
+    snapGridToggleBtn.addEventListener("click", () => {
+      setSnapPointToGrid(!snapPointToGrid);
+    });
+  }
+
   function updateIdleCursor() {
+    if (showTransformGizmo && supportsTransformGizmo(activeTopic) && hoveredGizmoHandleId) {
+      canvas.style.cursor = hoveredGizmoCursor || "grab";
+      return;
+    }
     if (
       !supportsCurvePointEditing(activeTopic) &&
       !supportsInteractiveHandles(activeTopic) &&
@@ -868,6 +1039,11 @@
     topic.sliders.forEach(s => {
       p[s.id] = s.default;
     });
+    if (topic.id === "linear-explorer") {
+      p._lastM = p.m;
+      p._lastPhi = p.phi;
+      p._gizmoAnchorX = 0;
+    }
     if (topic.id === "sqrt-explorer") {
       p._lastSignA = p.signA;
       p._lastA = p.a;
@@ -1012,9 +1188,14 @@
     }
     draggingTabIndex = -1;
     draggingHandleId = null;
+    draggingGizmoHandleId = null;
+    gizmoDragState = null;
+    lastAnchorTap = null;
     draggingSimTime = false;
     hoveredTabIndex = -1;
     hoveredHandleId = null;
+    hoveredGizmoHandleId = null;
+    hoveredGizmoCursor = null;
     hoveredLabelTabIndex = -1;
     hoverCurvePoint = null;
     activeTabIndex = tabIdx;
@@ -1031,9 +1212,14 @@
     pointEditorCtrl.close();
     draggingTabIndex = -1;
     draggingHandleId = null;
+    draggingGizmoHandleId = null;
+    gizmoDragState = null;
+    lastAnchorTap = null;
     draggingSimTime = false;
     hoveredTabIndex = -1;
     hoveredHandleId = null;
+    hoveredGizmoHandleId = null;
+    hoveredGizmoCursor = null;
     hoveredLabelTabIndex = -1;
     hoverCurvePoint = null;
     paramTabs.splice(tabIdx, 1);
@@ -1085,6 +1271,11 @@
       activeTopic.sliders.forEach(s => {
         params[s.id] = s.default;
       });
+      if (activeTopic.id === "linear-explorer") {
+        params._lastM = params.m;
+        params._lastPhi = params.phi;
+        params._gizmoAnchorX = 0;
+      }
       if (activeTopic.id === "sqrt-explorer") {
         params._lastSignA = params.signA;
         params._lastA = params.a;
@@ -1167,7 +1358,7 @@
         row.className = "slider-label-row toggle-row";
 
         const labelSpan = document.createElement("span");
-        labelSpan.textContent = getSliderLabel(activeTopic, s, params);
+        setTextWithPhi(labelSpan, getSliderLabel(activeTopic, s, params));
 
         const toggleGroup = document.createElement("div");
         toggleGroup.className = "toggle-switch-group";
@@ -1237,7 +1428,7 @@
 
       const getLabel = () => getSliderLabel(activeTopic, s, params);
       const labelSpan = document.createElement("span");
-      labelSpan.textContent = getLabel();
+      setTextWithPhi(labelSpan, getLabel());
 
       const inputGroup = document.createElement("div");
       inputGroup.className = "param-input-group";
@@ -1271,7 +1462,7 @@
 
       syncParamUI[s.id] = () => {
         const nextLabel = getLabel();
-        labelSpan.textContent = nextLabel;
+        setTextWithPhi(labelSpan, nextLabel);
         textInput.setAttribute("aria-label", t("ui.paramValueAria", { label: nextLabel }));
         const val = params[s.id];
         if (val < parseFloat(rangeInput.min)) rangeInput.min = val;
@@ -1543,6 +1734,7 @@
     if (nextLiveHTML !== lastLiveValuesHTML) {
       lastLiveValuesHTML = nextLiveHTML;
       liveValuesDisplay.innerHTML = nextLiveHTML;
+      upgradePhiTextNodes(liveValuesDisplay);
     }
   }
 
@@ -1609,9 +1801,14 @@
     lastWheelGestureTime = 0;
     draggingTabIndex = -1;
     draggingHandleId = null;
+    draggingGizmoHandleId = null;
+    gizmoDragState = null;
+    lastAnchorTap = null;
     draggingSimTime = false;
     hoveredTabIndex = -1;
     hoveredHandleId = null;
+    hoveredGizmoHandleId = null;
+    hoveredGizmoCursor = null;
     hoveredLabelTabIndex = -1;
     hoverCurvePoint = null;
     isDraggingRangeSlider = false;
@@ -1620,6 +1817,7 @@
 
     activeEntry = entry;
     activeTopic = entry.topic;
+    updateGizmoToggleUI();
 
     persistActiveEntry(entry);
     ensureEntryAncestorsExpanded(entry);
@@ -1630,7 +1828,7 @@
 
     topicCategoryBadge.textContent = getEntryCategoryLabel(entry);
     topicTitle.textContent = getEntryTitle(entry);
-    topicDescription.textContent = getEntryDescription(entry);
+    setTextWithPhi(topicDescription, getEntryDescription(entry));
 
     renderGenericFormula();
 
@@ -1754,9 +1952,13 @@
     pointEditorCtrl.close();
     draggingTabIndex = -1;
     draggingHandleId = null;
+    draggingGizmoHandleId = null;
+    gizmoDragState = null;
     draggingSimTime = false;
     hoveredTabIndex = -1;
     hoveredHandleId = null;
+    hoveredGizmoHandleId = null;
+    hoveredGizmoCursor = null;
     hoveredLabelTabIndex = -1;
     hoverCurvePoint = null;
     playbackStatus = "playing";
@@ -1788,9 +1990,13 @@
         pointEditorCtrl.close();
         draggingTabIndex = -1;
         draggingHandleId = null;
+        draggingGizmoHandleId = null;
+        gizmoDragState = null;
         draggingSimTime = false;
         hoveredTabIndex = -1;
         hoveredHandleId = null;
+        hoveredGizmoHandleId = null;
+        hoveredGizmoCursor = null;
         hoveredLabelTabIndex = -1;
         hoverCurvePoint = null;
         playbackStatus = "stopped";
@@ -1907,6 +2113,7 @@
 
   function findPointAtScreenPos(mx, my) {
     if (
+      !showLabelsAndPoint ||
       !supportsCoordinateZoom(activeTopic) ||
       typeof activeTopic.evaluateAtX !== "function"
     ) {
@@ -1948,6 +2155,7 @@
       let bestDist = Infinity;
       for (const h of handles) {
         if (!h || !Number.isFinite(h.x) || !Number.isFinite(h.y)) continue;
+        if (!showLabelsAndPoint && activeTopic.id === "circle-explorer" && h.id === "point") continue;
         if (idx !== activeTabIndex && h.id === "radius") continue;
         const px = cx + h.x * scale;
         const py = cy - h.y * scale;
@@ -1985,7 +2193,7 @@
   }
 
   function findLabelAtScreenPos(mx, my) {
-    if (!supportsCoordinateZoom(activeTopic)) return -1;
+    if (!showLabelsAndPoint || !supportsCoordinateZoom(activeTopic)) return -1;
     for (const idx of getTabCheckOrder()) {
       const target = pointHitTargets[idx];
       if (!target) continue;
@@ -2001,8 +2209,71 @@
     return -1;
   }
 
+  function getGizmoTargetParams() {
+    const activeTab = paramTabs[activeTabIndex];
+    return activeTab ? activeTab.params : params;
+  }
+
+  function findGizmoAtScreenPos(mx, my, isTouch) {
+    if (!showTransformGizmo || !supportsCoordinateZoom(activeTopic) || !supportsTransformGizmo(activeTopic)) {
+      return null;
+    }
+    const width = canvas.parentElement.clientWidth;
+    const height = canvas.parentElement.clientHeight;
+    return gizmoModule.findHit(activeTopic, getGizmoTargetParams(), width, height, viewState, mx, my, {
+      isTouch: Boolean(isTouch)
+    });
+  }
+
+  function beginGizmoPointerDrag(hit, mx, my, pointerId, isTouch) {
+    if (!hit) return;
+    const width = canvas.parentElement.clientWidth;
+    const height = canvas.parentElement.clientHeight;
+    const targetParams = getGizmoTargetParams();
+    pointEditorCtrl.close();
+    draggingTabIndex = activeTabIndex;
+    draggingHandleId = null;
+    draggingGizmoHandleId = hit.id;
+    gizmoDragState = gizmoModule.beginDrag(hit, targetParams, width, height, viewState, mx, my);
+    if (gizmoDragState) {
+      gizmoDragState.downScreenX = mx;
+      gizmoDragState.downScreenY = my;
+      gizmoDragState.maxMovePx = 0;
+      gizmoDragState.dragActivated = hit.kind !== "anchor";
+    }
+    if (hit.kind !== "anchor") {
+      lastAnchorTap = null;
+    }
+    draggingSimTime = false;
+    hoveredTabIndex = -1;
+    hoveredHandleId = null;
+    hoveredGizmoHandleId = hit.id;
+    hoveredGizmoCursor = gizmoModule.getHandleCursor(hit);
+    hoveredLabelTabIndex = -1;
+    hoverCurvePoint = null;
+    if (!isTouch) {
+      canvas.style.cursor = hit.kind === "rotate" || hit.kind === "stretchRay" ? "grabbing" : hoveredGizmoCursor;
+    }
+    try {
+      canvas.setPointerCapture(pointerId);
+    } catch (_) {}
+    requestRender();
+  }
+
   canvas.addEventListener("contextmenu", (e) => {
     if (supportsCoordinateZoom(activeTopic)) {
+      e.preventDefault();
+    }
+  });
+
+  canvas.addEventListener("mousedown", (e) => {
+    if (e.button === 1 && supportsCoordinateZoom(activeTopic)) {
+      e.preventDefault();
+    }
+  });
+
+  canvas.addEventListener("auxclick", (e) => {
+    if ((e.button === 1 || e.button === 2) && supportsCoordinateZoom(activeTopic)) {
       e.preventDefault();
     }
   });
@@ -2019,6 +2290,9 @@
         pointEditorCtrl.close();
         draggingTabIndex = -1;
         draggingHandleId = null;
+        draggingGizmoHandleId = null;
+        gizmoDragState = null;
+        lastAnchorTap = null;
         draggingSimTime = false;
         hoverCurvePoint = null;
         panMode = "touch2";
@@ -2034,6 +2308,30 @@
         requestRender();
         return;
       }
+
+      const touchGizmoHit = findGizmoAtScreenPos(mx, my, true);
+      if (touchGizmoHit && touchGizmoHit.kind !== "anchor") {
+        beginGizmoPointerDrag(touchGizmoHit, mx, my, e.pointerId, true);
+        return;
+      }
+      if (touchGizmoHit) {
+        const labelCheckIdx =
+          (supportsSimScrubbing(activeTopic) || supportsInteractiveHandles(activeTopic) || supportsCurvePointEditing(activeTopic))
+            ? findLabelAtScreenPos(mx, my)
+            : -1;
+        if (labelCheckIdx !== -1) {
+          e.preventDefault();
+          hoverCurvePoint = null;
+          const target = pointHitTargets[labelCheckIdx];
+          const focusField = target && mx > target.lx + target.boxW * 0.52 ? "y" : "x";
+          pointEditorCtrl.open(labelCheckIdx, focusField);
+          return;
+        }
+        beginGizmoPointerDrag(touchGizmoHit, mx, my, e.pointerId, true);
+        return;
+      }
+
+      lastAnchorTap = null;
 
       if (supportsSimScrubbing(activeTopic)) {
         const hitIdx = findSimBallAtScreenPos(mx, my);
@@ -2127,13 +2425,20 @@
         }
 
         const activeTab = paramTabs[activeTabIndex];
-        if (activeTab && typeof activeTopic.snapToInteractiveCurve === "function") {
+        if (
+          showLabelsAndPoint &&
+          activeTab &&
+          typeof activeTopic.snapToInteractiveCurve === "function"
+        ) {
           const width = canvas.parentElement.clientWidth;
           const height = canvas.parentElement.clientHeight;
           const { scale, cx, cy } = canvasEngine.getCoordinateMetrics(width, height, viewState);
           const worldX = (mx - cx) / scale;
           const worldY = (cy - my) / scale;
-          const snap = activeTopic.snapToInteractiveCurve(worldX, worldY, activeTab.params, viewState, 26);
+          const snap = activeTopic.snapToInteractiveCurve(worldX, worldY, activeTab.params, viewState, {
+            maxPixelDist: 26,
+            snapToGrid: snapPointToGrid
+          });
           if (snap) {
             pointEditorCtrl.close();
             const res = activeTopic.dragInteractiveHandle(
@@ -2194,7 +2499,7 @@
       }
 
       const activeTab = paramTabs[activeTabIndex];
-      if (activeTab) {
+      if (activeTab && showLabelsAndPoint) {
         const width = canvas.parentElement.clientWidth;
         const height = canvas.parentElement.clientHeight;
         const snap = canvasEngine.findClosestCurvePoint(
@@ -2205,7 +2510,7 @@
           viewState,
           mx,
           my,
-          { maxPixelDist: 26 }
+          { maxPixelDist: 26, snapToGrid: snapPointToGrid }
         );
         if (snap) {
           pointEditorCtrl.close();
@@ -2224,15 +2529,18 @@
       return;
     }
 
-    // Desktop / pen: RMB pans the coordinate system
-    if (e.button === 2) {
+    // Desktop / pen: RMB or MMB pans the coordinate system
+    if (e.button === 2 || e.button === 1) {
       e.preventDefault();
+      lastAnchorTap = null;
       pointEditorCtrl.close();
       draggingTabIndex = -1;
       draggingHandleId = null;
+      draggingGizmoHandleId = null;
+      gizmoDragState = null;
       draggingSimTime = false;
       hoverCurvePoint = null;
-      panMode = "rmb";
+      panMode = "mousePan";
       panLastX = e.clientX;
       panLastY = e.clientY;
       canvas.style.cursor = "grabbing";
@@ -2243,6 +2551,31 @@
     }
 
     if (e.button !== 0) return;
+
+    const mouseGizmoHit = findGizmoAtScreenPos(mx, my, false);
+    if (mouseGizmoHit && mouseGizmoHit.kind !== "anchor") {
+      beginGizmoPointerDrag(mouseGizmoHit, mx, my, e.pointerId, false);
+      return;
+    }
+    if (mouseGizmoHit) {
+      const labelCheckIdx =
+        (supportsSimScrubbing(activeTopic) || supportsInteractiveHandles(activeTopic) || supportsCurvePointEditing(activeTopic))
+          ? findLabelAtScreenPos(mx, my)
+          : -1;
+      if (labelCheckIdx !== -1) {
+        lastAnchorTap = null;
+        e.preventDefault();
+        hoverCurvePoint = null;
+        const target = pointHitTargets[labelCheckIdx];
+        const focusField = target && mx > target.lx + target.boxW * 0.52 ? "y" : "x";
+        pointEditorCtrl.open(labelCheckIdx, focusField);
+        return;
+      }
+      beginGizmoPointerDrag(mouseGizmoHit, mx, my, e.pointerId, false);
+      return;
+    }
+
+    lastAnchorTap = null;
 
     // LMB handles stopped/paused simulation scrubbing & coordinate editing
     if (supportsSimScrubbing(activeTopic)) {
@@ -2285,7 +2618,7 @@
           viewState,
           mx,
           my,
-          { maxPixelDist: 22 }
+          { maxPixelDist: 22, snapToGrid: snapPointToGrid }
         );
         if (snap) {
           pointEditorCtrl.close();
@@ -2341,13 +2674,20 @@
       }
 
       const activeTab = paramTabs[activeTabIndex];
-      if (activeTab && typeof activeTopic.snapToInteractiveCurve === "function") {
+      if (
+        showLabelsAndPoint &&
+        activeTab &&
+        typeof activeTopic.snapToInteractiveCurve === "function"
+      ) {
         const width = canvas.parentElement.clientWidth;
         const height = canvas.parentElement.clientHeight;
         const { scale, cx, cy } = canvasEngine.getCoordinateMetrics(width, height, viewState);
         const worldX = (mx - cx) / scale;
         const worldY = (cy - my) / scale;
-        const snap = activeTopic.snapToInteractiveCurve(worldX, worldY, activeTab.params, viewState, 22);
+        const snap = activeTopic.snapToInteractiveCurve(worldX, worldY, activeTab.params, viewState, {
+          maxPixelDist: 22,
+          snapToGrid: snapPointToGrid
+        });
         if (snap) {
           pointEditorCtrl.close();
           const res = activeTopic.dragInteractiveHandle(
@@ -2411,7 +2751,7 @@
     }
 
     const activeTab = paramTabs[activeTabIndex];
-    if (activeTab) {
+    if (activeTab && showLabelsAndPoint) {
       const width = canvas.parentElement.clientWidth;
       const height = canvas.parentElement.clientHeight;
       const snap = canvasEngine.findClosestCurvePoint(
@@ -2422,7 +2762,7 @@
         viewState,
         mx,
         my,
-        { maxPixelDist: 22 }
+        { maxPixelDist: 22, snapToGrid: snapPointToGrid }
       );
       if (snap) {
         pointEditorCtrl.close();
@@ -2481,6 +2821,44 @@
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
 
+    if (draggingGizmoHandleId && gizmoDragState && supportsTransformGizmo(activeTopic)) {
+      const moveDist = Math.hypot(mx - gizmoDragState.downScreenX, my - gizmoDragState.downScreenY);
+      if (moveDist > (gizmoDragState.maxMovePx || 0)) {
+        gizmoDragState.maxMovePx = moveDist;
+      }
+      if (!gizmoDragState.dragActivated) {
+        if (moveDist < 3) {
+          return;
+        }
+        gizmoDragState.dragActivated = true;
+        lastAnchorTap = null;
+      }
+      const targetParams = getGizmoTargetParams();
+      const prevParams = { ...targetParams };
+      const width = canvas.parentElement.clientWidth;
+      const height = canvas.parentElement.clientHeight;
+      const res = gizmoModule.applyDrag(activeTopic, targetParams, width, height, viewState, gizmoDragState, mx, my);
+      if (res && res.paramsChanged) {
+        if (activeTopic.animated) {
+          hasPendingSimCommit = true;
+          if (paramTabs[activeTabIndex]) {
+            paramTabs[activeTabIndex].hasPendingCommit = true;
+          }
+          refreshAllParamUI();
+        } else {
+          if (activeTopic.onParamChange) {
+            activeTopic.onParamChange(targetParams, simState);
+          }
+          updateActiveTabTrackerOnParamChange(prevParams);
+          refreshAllParamUI();
+          updateFormulaAndReadout();
+        }
+      }
+      hoverCurvePoint = null;
+      requestRender();
+      return;
+    }
+
     if (draggingSimTime && draggingTabIndex !== -1) {
       const tab = paramTabs[draggingTabIndex];
       if (!tab || !supportsSimScrubbing(activeTopic)) return;
@@ -2492,7 +2870,8 @@
         height,
         viewState,
         mx,
-        my
+        my,
+        { snapToGrid: snapPointToGrid }
       );
       if (snap) {
         applySimTime(snap.t);
@@ -2536,7 +2915,8 @@
         height,
         viewState,
         mx,
-        my
+        my,
+        { snapToGrid: snapPointToGrid }
       );
       tab.trackerX = typeof activeTopic.clampTrackerX === "function"
         ? activeTopic.clampTrackerX(nextX, tab.params)
@@ -2546,7 +2926,7 @@
       return;
     }
 
-    if (panMode === "rmb") {
+    if (panMode === "mousePan") {
       const dx = e.clientX - panLastX;
       const dy = e.clientY - panLastY;
       panLastX = e.clientX;
@@ -2557,11 +2937,47 @@
       return;
     }
 
+    let gizmoHoverHit = findGizmoAtScreenPos(mx, my, e.pointerType === "touch");
+    if (gizmoHoverHit && gizmoHoverHit.kind === "anchor") {
+      const lblIdx =
+        (supportsSimScrubbing(activeTopic) || supportsInteractiveHandles(activeTopic) || supportsCurvePointEditing(activeTopic))
+          ? findLabelAtScreenPos(mx, my)
+          : -1;
+      if (lblIdx !== -1) {
+        gizmoHoverHit = null;
+      }
+    }
+    if (gizmoHoverHit) {
+      const nextGId = gizmoHoverHit.id;
+      const nextGCursor = gizmoModule.getHandleCursor(gizmoHoverHit);
+      const changed =
+        nextGId !== hoveredGizmoHandleId ||
+        hoveredTabIndex !== -1 ||
+        hoveredHandleId !== null ||
+        hoveredLabelTabIndex !== -1 ||
+        Boolean(hoverCurvePoint);
+      hoveredGizmoHandleId = nextGId;
+      hoveredGizmoCursor = nextGCursor;
+      hoveredTabIndex = -1;
+      hoveredHandleId = null;
+      hoveredLabelTabIndex = -1;
+      hoverCurvePoint = null;
+      if (changed) requestRender();
+      updateIdleCursor();
+      return;
+    }
+    if (hoveredGizmoHandleId !== null) {
+      hoveredGizmoHandleId = null;
+      hoveredGizmoCursor = null;
+      requestRender();
+    }
+
     if (supportsSimScrubbing(activeTopic)) {
       const nextHovered = findSimBallAtScreenPos(mx, my);
       const nextLabelHovered = nextHovered === -1 ? findLabelAtScreenPos(mx, my) : -1;
       let nextHoverCurve = null;
       if (
+        showLabelsAndPoint &&
         nextHovered === -1 &&
         nextLabelHovered === -1 &&
         e.pointerType !== "touch" &&
@@ -2578,7 +2994,7 @@
             viewState,
             mx,
             my,
-            { maxPixelDist: 22 }
+            { maxPixelDist: 22, snapToGrid: snapPointToGrid }
           );
           if (hit) {
             nextHoverCurve = { x: hit.x, y: hit.y, t: hit.t, tabIndex: activeTabIndex };
@@ -2617,6 +3033,7 @@
       const nextLabelHovered = nextHovered === -1 ? findLabelAtScreenPos(mx, my) : -1;
       let nextHoverCurve = null;
       if (
+        showLabelsAndPoint &&
         nextHovered === -1 &&
         nextLabelHovered === -1 &&
         e.pointerType !== "touch" &&
@@ -2630,7 +3047,10 @@
           const { scale, cx, cy } = canvasEngine.getCoordinateMetrics(width, height, viewState);
           const worldX = (mx - cx) / scale;
           const worldY = (cy - my) / scale;
-          const snap = activeTopic.snapToInteractiveCurve(worldX, worldY, activeTab.params, viewState, 22);
+          const snap = activeTopic.snapToInteractiveCurve(worldX, worldY, activeTab.params, viewState, {
+            maxPixelDist: 22,
+            snapToGrid: snapPointToGrid
+          });
           if (snap) {
             nextHoverCurve = { x: snap.x, y: snap.y, tabIndex: activeTabIndex };
           }
@@ -2677,6 +3097,7 @@
     const nextLabelHovered = nextHovered === -1 ? findLabelAtScreenPos(mx, my) : -1;
     let nextHoverCurve = null;
     if (
+      showLabelsAndPoint &&
       nextHovered === -1 &&
       nextLabelHovered === -1 &&
       e.pointerType !== "touch" &&
@@ -2694,7 +3115,7 @@
           viewState,
           mx,
           my,
-          { maxPixelDist: 22 }
+          { maxPixelDist: 22, snapToGrid: snapPointToGrid }
         );
         if (hit) {
           nextHoverCurve = { x: hit.x, y: hit.y, tabIndex: activeTabIndex };
@@ -2745,18 +3166,80 @@
       }
     }
 
-    if (draggingTabIndex === -1 && !draggingSimTime && panMode === null) {
+    if (draggingTabIndex === -1 && !draggingSimTime && !draggingGizmoHandleId && panMode === null) {
       try {
         canvas.releasePointerCapture(e.pointerId);
       } catch (_) {}
       return;
     }
 
+    const wasGizmoDrag = Boolean(draggingGizmoHandleId && gizmoDragState);
+    const completedGizmoState = wasGizmoDrag ? gizmoDragState : null;
+    const wasGizmoAnimatedCommit =
+      Boolean(draggingGizmoHandleId) && Boolean(activeTopic && activeTopic.animated && hasPendingSimCommit);
+
+    let anchorResetHandled = false;
+    if (completedGizmoState && completedGizmoState.kind === "anchor" && e.type === "pointerup") {
+      const rect = canvas.getBoundingClientRect();
+      const upMx = e.clientX - rect.left;
+      const upMy = e.clientY - rect.top;
+      const finalDist = Math.hypot(upMx - completedGizmoState.downScreenX, upMy - completedGizmoState.downScreenY);
+      const maxMove = Math.max(completedGizmoState.maxMovePx || 0, finalDist);
+      if (maxMove < 5) {
+        const now = performance.now();
+        const topicId = activeTopic ? activeTopic.id : "";
+        const isDoubleTap =
+          lastAnchorTap &&
+          lastAnchorTap.topicId === topicId &&
+          lastAnchorTap.tabIndex === activeTabIndex &&
+          (now - lastAnchorTap.time) <= 400 &&
+          Math.hypot(upMx - lastAnchorTap.x, upMy - lastAnchorTap.y) <= 10;
+
+        if (isDoubleTap) {
+          lastAnchorTap = null;
+          if (activeTopic && typeof activeTopic.resetTransformAnchor === "function") {
+            const targetParams = getGizmoTargetParams();
+            const prevParams = { ...targetParams };
+            const resetRes = activeTopic.resetTransformAnchor(targetParams);
+            if (resetRes && resetRes.paramsChanged) {
+              anchorResetHandled = true;
+              if (activeTopic.animated) {
+                hasPendingSimCommit = true;
+                if (paramTabs[activeTabIndex]) {
+                  paramTabs[activeTabIndex].hasPendingCommit = true;
+                }
+                refreshAllParamUI();
+                commitSimulationParams();
+              } else {
+                if (activeTopic.onParamChange) {
+                  activeTopic.onParamChange(targetParams, simState);
+                }
+                updateActiveTabTrackerOnParamChange(prevParams);
+                refreshAllParamUI();
+                updateFormulaAndReadout();
+              }
+            }
+          }
+        } else {
+          lastAnchorTap = { time: now, x: upMx, y: upMy, tabIndex: activeTabIndex, topicId };
+        }
+      } else {
+        lastAnchorTap = null;
+      }
+    } else if (wasGizmoDrag) {
+      lastAnchorTap = null;
+    }
+
     draggingTabIndex = -1;
     draggingHandleId = null;
+    draggingGizmoHandleId = null;
+    gizmoDragState = null;
     draggingSimTime = false;
     panMode = null;
     pinchLastDist = 0;
+    if (wasGizmoAnimatedCommit && !anchorResetHandled) {
+      commitSimulationParams();
+    }
     updateIdleCursor();
     try {
       canvas.releasePointerCapture(e.pointerId);
@@ -2767,10 +3250,17 @@
   canvas.addEventListener("pointerup", endPointerAction);
   canvas.addEventListener("pointercancel", endPointerAction);
   canvas.addEventListener("pointerleave", () => {
-    if (draggingTabIndex === -1 && !draggingSimTime && panMode === null) {
-      const hadHover = hoveredTabIndex !== -1 || hoveredHandleId !== null || hoveredLabelTabIndex !== -1 || Boolean(hoverCurvePoint);
+    if (draggingTabIndex === -1 && !draggingSimTime && !draggingGizmoHandleId && panMode === null) {
+      const hadHover =
+        hoveredTabIndex !== -1 ||
+        hoveredHandleId !== null ||
+        hoveredGizmoHandleId !== null ||
+        hoveredLabelTabIndex !== -1 ||
+        Boolean(hoverCurvePoint);
       hoveredTabIndex = -1;
       hoveredHandleId = null;
+      hoveredGizmoHandleId = null;
+      hoveredGizmoCursor = null;
       hoveredLabelTabIndex = -1;
       hoverCurvePoint = null;
       updateIdleCursor();
@@ -2816,6 +3306,12 @@
     ctx.clearRect(0, 0, width, height);
     pointHitTargets = {};
     canvasEngine.setPointHitTargetsMap(pointHitTargets);
+    if (typeof canvasEngine.setAnnotationVisibility === "function") {
+      canvasEngine.setAnnotationVisibility({
+        showPoint: showLabelsAndPoint,
+        showLabels: showLabelsAndPoint
+      });
+    }
     if (typeof canvasEngine.clearPlacedLabels === "function") {
       canvasEngine.clearPlacedLabels();
     }
@@ -2865,9 +3361,12 @@
         }
       );
 
-      overlayReadout.textContent = multi && activeTab && readoutText
-        ? `${getTabLabel(activeTab)} • ${readoutText}`
-        : (readoutText || "");
+      setTextWithPhi(
+        overlayReadout,
+        multi && activeTab && readoutText
+          ? `${getTabLabel(activeTab)} • ${readoutText}`
+          : (readoutText || "")
+      );
 
       if (
         supportsSimScrubbing(activeTopic) &&
@@ -2882,6 +3381,13 @@
           y: hoverCurvePoint.y,
           color: (activeTab.committedParams || activeTab.params).plotColor || canvasEngine.DEFAULT_PLOT_COLOR,
           view: viewState
+        });
+      }
+
+      if (showTransformGizmo && supportsTransformGizmo(activeTopic)) {
+        gizmoModule.render(ctx, width, height, activeTopic, activeTab ? activeTab.params : params, viewState, {
+          hoveredId: hoveredGizmoHandleId,
+          draggingId: draggingGizmoHandleId
         });
       }
 
@@ -2932,9 +3438,12 @@
           tabIndex: activeTabIndex
         }
       );
-      overlayReadout.textContent = multi && activeTab && readoutText
-        ? `${getTabLabel(activeTab)} • ${readoutText}`
-        : (readoutText || "");
+      setTextWithPhi(
+        overlayReadout,
+        multi && activeTab && readoutText
+          ? `${getTabLabel(activeTab)} • ${readoutText}`
+          : (readoutText || "")
+      );
 
       if (
         hoverCurvePoint &&
@@ -2951,6 +3460,13 @@
         });
       }
 
+      if (showTransformGizmo && supportsTransformGizmo(activeTopic)) {
+        gizmoModule.render(ctx, width, height, activeTopic, activeTab ? activeTab.params : params, viewState, {
+          hoveredId: hoveredGizmoHandleId,
+          draggingId: draggingGizmoHandleId
+        });
+      }
+
       if (pointEditorCtrl.isOpen()) {
         pointEditorCtrl.position();
       }
@@ -2964,7 +3480,13 @@
         view: viewState,
         playbackSpeed: simPlaybackSpeed
       });
-      overlayReadout.textContent = readoutText || "";
+      if (showTransformGizmo && supportsTransformGizmo(activeTopic)) {
+        gizmoModule.render(ctx, width, height, activeTopic, params, viewState, {
+          hoveredId: hoveredGizmoHandleId,
+          draggingId: draggingGizmoHandleId
+        });
+      }
+      setTextWithPhi(overlayReadout, readoutText || "");
     }
   }
 
@@ -3113,8 +3635,9 @@
     if (activeTopic) {
       topicCategoryBadge.textContent = getEntryCategoryLabel(activeEntry);
       topicTitle.textContent = getEntryTitle(activeEntry);
-      topicDescription.textContent = getEntryDescription(activeEntry);
+      setTextWithPhi(topicDescription, getEntryDescription(activeEntry));
       updateTransportUI();
+      updateGizmoToggleUI();
       renderParamTabs();
       renderParamControls();
       lastCanvasFormulaKey = "";
@@ -3161,6 +3684,11 @@
         renderMath(activeTopic.getFormulaLatex(params, getActiveContext()));
         renderCanvasFormulas();
       }
+    });
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      requestRender();
     });
   }
 })();

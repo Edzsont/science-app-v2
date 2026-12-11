@@ -8,6 +8,7 @@
     title: "Arctangent (arctan)",
     description: "Explore y = A·arctan(ωx + φ) + c (or 2πfx + φ) with bounded range and horizontal asymptotes.",
     animated: false,
+    axisUnits: { y: "pi" },
     sliders: T.makeTrigSliders("A_stretch"),
     onParamChange(p) {
       T.syncFreqMode(p);
@@ -67,9 +68,21 @@
     evaluateAtX(x, p) {
       return p.A * Math.atan(T.getOmega(p) * x + p.phi) + p.c;
     },
+    getTransformGizmo(p) {
+      return T.getWaveTransformGizmo(p);
+    },
+    applyTransformGizmo(handleId, info, p) {
+      return T.applyWaveTransformGizmo(handleId, info, p);
+    },
+    resetTransformAnchor(p) {
+      return T.resetWaveTransformAnchor(p);
+    },
+    getDefaultView(width) {
+      return T.getDefaultWaveView(width);
+    },
     renderBackground(ctx, width, height, view) {
       if (window.renderCoordinateGrid) {
-        window.renderCoordinateGrid(ctx, width, height, view, true);
+        window.renderCoordinateGrid(ctx, width, height, view, true, { yAxisUnit: "pi" });
       }
     },
     renderCurve(ctx, width, height, p, options) {

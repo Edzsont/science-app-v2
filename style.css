@@ -644,6 +644,57 @@ body {
   text-align: center;
 }
 
+.canvas-gizmo-controls {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: calc(100% - 170px);
+  z-index: 5;
+}
+
+.gizmo-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--overlay-bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 6px 10px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.2;
+  backdrop-filter: blur(6px);
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+
+.gizmo-toggle-btn:hover {
+  border-color: var(--primary);
+  color: var(--text);
+}
+
+.gizmo-toggle-btn.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.gizmo-toggle-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.gizmo-toggle-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
 .point-label-editor {
   position: absolute;
   z-index: 6;
@@ -1293,4 +1344,12 @@ input[type="range"] {
     padding: 0 7px;
     font-size: 0.74rem;
   }
+}
+
+.sym-phi {
+  font-family: "KaTeX_Math", "Cambria Math", "Times New Roman", Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.08em;
+  line-height: 1;
 }

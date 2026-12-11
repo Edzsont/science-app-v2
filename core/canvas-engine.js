@@ -24,6 +24,50 @@
     return 10 * mag;
   }
 
+  function gcdInt(a, b) {
+    let x = Math.abs(Math.round(a));
+    let y = Math.abs(Math.round(b));
+    while (y !== 0) {
+      const t = x % y;
+      x = y;
+      y = t;
+    }
+    return x || 1;
+  }
+
+  function getNicePiGridStep(scalePx) {
+    const minPx = 48;
+    const rawPi = minPx / (Math.max(scalePx, 1) * Math.PI);
+    if (rawPi <= 1) {
+      let den = 1;
+      while (1 / (den * 2) >= rawPi && den < 1024) {
+        den *= 2;
+      }
+      return { num: 1, den, step: Math.PI / den };
+    }
+    const mag = Math.pow(10, Math.floor(Math.log10(rawPi)));
+    const norm = rawPi / mag;
+    let mult;
+    if (norm <= 1) mult = 1;
+    else if (norm <= 2) mult = 2;
+    else if (norm <= 5) mult = 5;
+    else mult = 10;
+    const num = Math.max(1, Math.round(mult * mag));
+    return { num, den: 1, step: num * Math.PI };
+  }
+
+  function formatPiTick(k, stepNum, stepDen) {
+    const rawNum = k * stepNum;
+    if (rawNum === 0) return "0";
+    const g = gcdInt(rawNum, stepDen);
+    const n = rawNum / g;
+    const d = stepDen / g;
+    const sign = n < 0 ? "-" : "";
+    const absN = Math.abs(n);
+    const numStr = absN === 1 ? "π" : `${absN}π`;
+    return d === 1 ? `${sign}${numStr}` : `${sign}${numStr}/${d}`;
+  }
+
   function formatAxisTick(val) {
     if (!Number.isFinite(val) || Math.abs(val) < 1e-9) return "0";
     return Number(val.toPrecision(6)).toString();
@@ -47,13 +91,41 @@
     };
   }
 
-  function renderCoordinateGrid(ctx, width, height, view, showTicks) {
+  function getGridSteps(scalePx, topic) {
+    const axisUnits = topic && topic.axisUnits ? topic.axisUnits : {};
+    const piStepX = axisUnits.x === "pi" ? getNicePiGridStep(scalePx) : null;
+    const piStepY = axisUnits.y === "pi" ? getNicePiGridStep(scalePx) : null;
+    const baseStep = getNiceGridStep(scalePx);
+    return {
+      stepX: piStepX ? piStepX.step : baseStep,
+      stepY: piStepY ? piStepY.step : baseStep,
+      piStepX,
+      piStepY
+    };
+  }
+
+  function renderCoordinateGrid(ctx, width, height, view, showTicks, options) {
+    const opts = options && typeof options === "object"
+      ? options
+      : (showTicks && typeof showTicks === "object" ? showTicks : {});
+    const shouldShowTicks = showTicks === undefined
+      ? true
+      : (typeof showTicks === "object" ? showTicks.showTicks !== false : showTicks !== false);
+    const isPiX = opts.xAxisUnit === "pi";
+    const isPiY = opts.yAxisUnit === "pi";
+
     const { scale, cx, cy } = getCoordinateMetrics(width, height, view);
     const themeColors = window.getLabThemeColors
       ? window.getLabThemeColors()
       : { grid: "#1e293b", axes: "#64748b", ticks: "#64748b" };
 
-    const step = getNiceGridStep(scale);
+    const { stepX, stepY, piStepX, piStepY } = getGridSteps(scale, {
+      axisUnits: {
+        x: isPiX ? "pi" : undefined,
+        y: isPiY ? "pi" : undefined
+      }
+    });
+
     const xMin = (0 - cx) / scale;
     const xMax = (width - cx) / scale;
     const yMin = (cy - height) / scale;
@@ -62,16 +134,16 @@
     const maxLinesX = Math.ceil(width / 16) + 8;
     const maxLinesY = Math.ceil(height / 16) + 8;
 
-    const kXStart = Math.floor(xMin / step);
-    const kXEnd = Math.min(kXStart + maxLinesX, Math.ceil(xMax / step));
-    const kYStart = Math.floor(yMin / step);
-    const kYEnd = Math.min(kYStart + maxLinesY, Math.ceil(yMax / step));
+    const kXStart = Math.floor(xMin / stepX);
+    const kXEnd = Math.min(kXStart + maxLinesX, Math.ceil(xMax / stepX));
+    const kYStart = Math.floor(yMin / stepY);
+    const kYEnd = Math.min(kYStart + maxLinesY, Math.ceil(yMax / stepY));
 
     // Grid lines using integer index stepping to prevent float-precision infinite loops
     ctx.strokeStyle = themeColors.grid;
     ctx.lineWidth = 1;
     for (let k = kXStart; k <= kXEnd; k++) {
-      const ux = k * step;
+      const ux = k * stepX;
       const px = cx + ux * scale;
       if (px < -1 || px > width + 1) continue;
       ctx.beginPath();
@@ -80,7 +152,7 @@
       ctx.stroke();
     }
     for (let k = kYStart; k <= kYEnd; k++) {
-      const uy = k * step;
+      const uy = k * stepY;
       const py = cy - uy * scale;
       if (py < -1 || py > height + 1) continue;
       ctx.beginPath();
@@ -106,29 +178,50 @@
     }
 
     // Adaptive axis ticks
-    if (showTicks !== false) {
+    if (shouldShowTicks) {
+      ctx.save();
       ctx.fillStyle = themeColors.ticks;
       ctx.font = "11px monospace";
 
       const xLabelY = Math.min(Math.max(cy + 14, 14), height - 6);
-      for (let k = kXStart; k <= kXEnd; k++) {
-        const ux = k * step;
-        if (Math.abs(ux) < step * 1e-4) continue;
-        const px = cx + ux * scale;
-        if (px > 18 && px < width - 18) {
-          ctx.fillText(formatAxisTick(ux), px - 8, xLabelY);
+      if (isPiX) {
+        ctx.textAlign = "center";
+        let lastXLabelRight = -Infinity;
+        for (let k = kXStart; k <= kXEnd; k++) {
+          if (k === 0) continue;
+          const ux = k * stepX;
+          const px = cx + ux * scale;
+          if (px <= 22 || px >= width - 22) continue;
+          const label = formatPiTick(k, piStepX.num, piStepX.den);
+          const halfW = ctx.measureText(label).width * 0.5;
+          if (px - halfW < lastXLabelRight + 6) continue;
+          ctx.fillText(label, px, xLabelY);
+          lastXLabelRight = px + halfW;
+        }
+        ctx.textAlign = "left";
+      } else {
+        for (let k = kXStart; k <= kXEnd; k++) {
+          const ux = k * stepX;
+          if (Math.abs(ux) < stepX * 1e-4) continue;
+          const px = cx + ux * scale;
+          if (px > 18 && px < width - 18) {
+            ctx.fillText(formatAxisTick(ux), px - 8, xLabelY);
+          }
         }
       }
 
-      const yLabelX = Math.min(Math.max(cx + 6, 6), width - 38);
+      const yLabelX = Math.min(Math.max(cx + 6, 6), isPiY ? width - 44 : width - 38);
       for (let k = kYStart; k <= kYEnd; k++) {
-        const uy = k * step;
-        if (Math.abs(uy) < step * 1e-4) continue;
+        if (isPiY && k === 0) continue;
+        const uy = k * stepY;
+        if (!isPiY && Math.abs(uy) < stepY * 1e-4) continue;
         const py = cy - uy * scale;
         if (py > 14 && py < height - 10) {
-          ctx.fillText(formatAxisTick(uy), yLabelX, py + 4);
+          const label = isPiY ? formatPiTick(k, piStepY.num, piStepY.den) : formatAxisTick(uy);
+          ctx.fillText(label, yLabelX, py + 4);
         }
       }
+      ctx.restore();
     }
   }
 
@@ -189,10 +282,75 @@
     ctx.closePath();
   }
 
+  const DEFAULT_BADGE_BASE_FONT = "600 11px monospace";
+  const DEFAULT_BADGE_PHI_FONT = "italic 13px 'KaTeX_Math', 'Cambria Math', 'Times New Roman', Georgia, serif";
+
+  function measureRichBadgeText(ctx, text, baseFont, phiFont) {
+    const str = String(text || "");
+    const bFont = baseFont || DEFAULT_BADGE_BASE_FONT;
+    if (!str.includes("φ")) {
+      ctx.font = bFont;
+      return ctx.measureText(str).width;
+    }
+    const pFont = phiFont || DEFAULT_BADGE_PHI_FONT;
+    let totalW = 0;
+    const parts = str.split(/(φ)/g);
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      if (!part) continue;
+      ctx.font = part === "φ" ? pFont : bFont;
+      totalW += ctx.measureText(part).width;
+    }
+    ctx.font = bFont;
+    return totalW;
+  }
+
+  function fillRichBadgeText(ctx, text, x, y, baseFont, phiFont) {
+    const str = String(text || "");
+    const bFont = baseFont || DEFAULT_BADGE_BASE_FONT;
+    if (!str.includes("φ")) {
+      ctx.font = bFont;
+      ctx.fillText(str, x, y);
+      return;
+    }
+    const pFont = phiFont || DEFAULT_BADGE_PHI_FONT;
+    let curX = x;
+    const parts = str.split(/(φ)/g);
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      if (!part) continue;
+      if (part === "φ") {
+        ctx.font = pFont;
+        ctx.fillText(part, curX, y - 0.5);
+      } else {
+        ctx.font = bFont;
+        ctx.fillText(part, curX, y);
+      }
+      curX += ctx.measureText(part).width;
+    }
+    ctx.font = bFont;
+  }
+
   let activeHitTargets = {};
   let placedLabelBoxes = [];
   let placedAnchorCircles = [];
   let hudAvoidRects = [];
+  let annotationVisibility = { showPoint: true, showLabels: true };
+
+  function setAnnotationVisibility(opts) {
+    if (!opts || typeof opts !== "object") {
+      annotationVisibility = { showPoint: true, showLabels: true };
+      return;
+    }
+    annotationVisibility = {
+      showPoint: opts.showPoint !== false,
+      showLabels: opts.showLabels !== false
+    };
+  }
+
+  function getAnnotationVisibility() {
+    return { ...annotationVisibility };
+  }
 
   function setPointHitTargetsMap(mapObj) {
     activeHitTargets = mapObj || {};
@@ -364,7 +522,7 @@
   }
 
   function renderCurvePoint(ctx, width, height, opts) {
-    if (!opts) return;
+    if (!opts || !annotationVisibility.showPoint) return;
     const view = opts.view;
     const zoom = view && Number.isFinite(view.zoom) ? view.zoom : 1;
     const { scale, cx, cy } = getCoordinateMetrics(width, height, view);
@@ -410,20 +568,21 @@
     const boxW = textWidth + padX * 2;
     const boxH = 22;
 
+    const hideLabelPill = Boolean(opts.hideLabel) || !annotationVisibility.showLabels;
     const placed = placeNonOverlappingLabelBox(width, height, px, py, boxW, boxH, {
       align: "right",
       valign: "above",
       anchorRadius: radius + 2.5,
-      skipRegisterLabel: Boolean(opts.hideLabel)
+      skipRegisterLabel: hideLabelPill
     });
     const lx = placed.lx;
     const ly = placed.ly;
 
-    if (opts.tabIndex !== undefined && opts.tabIndex !== null) {
+    if (!hideLabelPill && opts.tabIndex !== undefined && opts.tabIndex !== null) {
       activeHitTargets[opts.tabIndex] = { px, py, radius, lx, ly, boxW, boxH };
     }
 
-    if (!opts.hideLabel) {
+    if (!hideLabelPill) {
       if (placed.leaderGap > radius + 14) {
         ctx.save();
         ctx.strokeStyle = color;
@@ -452,7 +611,7 @@
   }
 
   function renderHoverCurvePoint(ctx, width, height, opts) {
-    if (!opts) return;
+    if (!opts || !annotationVisibility.showPoint) return;
     const view = opts.view;
     const zoom = view && Number.isFinite(view.zoom) ? view.zoom : 1;
     const { scale, cx, cy } = getCoordinateMetrics(width, height, view);
@@ -674,6 +833,136 @@
     };
   }
 
+  function findClosestGridPointOnCurve(topic, params, width, height, view, mx, my, options) {
+    if (!topic || typeof topic.evaluateAtX !== "function") return null;
+    const { scale, cx, cy } = getCoordinateMetrics(width, height, view);
+    const { stepX, stepY } = getGridSteps(scale, topic);
+    const worldX = (mx - cx) / scale;
+    const worldY = (cy - my) / scale;
+    const anchorX = options && Number.isFinite(options.anchorX) ? options.anchorX : NaN;
+    const hasAnchor = Number.isFinite(anchorX);
+    const maxDist = options && options.maxPixelDist !== undefined ? options.maxPixelDist : 22;
+
+    const searchRadiusX = Math.max(stepX * 1.25, ((Number.isFinite(maxDist) ? maxDist : 32) + 20) / scale);
+    const searchRadiusY = Math.max(stepY * 1.25, ((Number.isFinite(maxDist) ? maxDist : 32) + 20) / scale);
+    const xSearchMin = worldX - searchRadiusX;
+    const xSearchMax = worldX + searchRadiusX;
+    const ySearchMin = worldY - searchRadiusY;
+    const ySearchMax = worldY + searchRadiusY;
+
+    let best = null;
+    function considerX(rawX) {
+      if (!Number.isFinite(rawX)) return;
+      const x = typeof topic.clampTrackerX === "function" ? topic.clampTrackerX(rawX, params) : rawX;
+      if (!isValidCurveX(topic, x, params)) return;
+      if (hasAnchor && !sameContinuousBranch(topic, params, anchorX, x)) return;
+      const y = topic.evaluateAtX(x, params);
+      if (!Number.isFinite(y)) return;
+      const px = cx + x * scale;
+      const py = cy - y * scale;
+      if (!Number.isFinite(px) || !Number.isFinite(py)) return;
+      if (!options || !options.allowOffscreen) {
+        if (py < -30 || py > height + 30) return;
+      }
+      const dist = Math.hypot(px - mx, py - my);
+      const onX = Math.abs(x / stepX - Math.round(x / stepX)) < 1e-3;
+      const onY = Math.abs(y / stepY - Math.round(y / stepY)) < 1e-3;
+      const score = dist - (onX && onY ? 8 : 0);
+      if (!best || score < best.score) {
+        best = { x, y, px, py, dist, score };
+      }
+    }
+
+    // 1. Vertical grid-line intersections x = kx * stepX
+    const kxStart = Math.floor(xSearchMin / stepX);
+    const kxEnd = Math.ceil(xSearchMax / stepX);
+    for (let kx = kxStart; kx <= kxEnd; kx++) {
+      considerX(kx * stepX);
+    }
+
+    // 2. Horizontal grid-line intersections y = ky * stepY
+    const kyStart = Math.floor(ySearchMin / stepY);
+    const kyEnd = Math.ceil(ySearchMax / stepY);
+    const yGridVals = [];
+    for (let ky = kyStart; ky <= kyEnd; ky++) {
+      yGridVals.push(ky * stepY);
+    }
+
+    if (typeof topic.solveXForY === "function") {
+      yGridVals.forEach(yg => {
+        const res = topic.solveXForY(yg, params, worldX);
+        if (res && res.valid && Number.isFinite(res.x)) {
+          if (res.x >= xSearchMin - stepX && res.x <= xSearchMax + stepX) {
+            considerX(res.x);
+          }
+        }
+      });
+    }
+
+    const scanSteps = 64;
+    const scanSamples = [];
+    for (let i = 0; i <= scanSteps; i++) {
+      const x = xSearchMin + ((xSearchMax - xSearchMin) * i) / scanSteps;
+      if (!isValidCurveX(topic, x, params)) {
+        scanSamples.push(null);
+        continue;
+      }
+      const y = topic.evaluateAtX(x, params);
+      scanSamples.push(Number.isFinite(y) ? { x, y } : null);
+    }
+
+    for (let i = 0; i < scanSteps; i++) {
+      const s0 = scanSamples[i];
+      const s1 = scanSamples[i + 1];
+      if (!s0 || !s1 || !sameContinuousBranch(topic, params, s0.x, s1.x)) continue;
+      for (let j = 0; j < yGridVals.length; j++) {
+        const yg = yGridVals[j];
+        const d0 = s0.y - yg;
+        const d1 = s1.y - yg;
+        if (Math.abs(d0) < 1e-7) {
+          considerX(s0.x);
+          continue;
+        }
+        if (Math.abs(d1) < 1e-7) {
+          considerX(s1.x);
+          continue;
+        }
+        if ((d0 < 0 && d1 > 0) || (d0 > 0 && d1 < 0)) {
+          let lo = s0.x;
+          let hi = s1.x;
+          let flo = d0;
+          for (let iter = 0; iter < 12; iter++) {
+            const mid = 0.5 * (lo + hi);
+            if (!isValidCurveX(topic, mid, params)) break;
+            const ym = topic.evaluateAtX(mid, params);
+            if (!Number.isFinite(ym)) break;
+            const fm = ym - yg;
+            if (Math.abs(fm) < 1e-8) {
+              lo = hi = mid;
+              break;
+            }
+            if ((flo < 0 && fm < 0) || (flo > 0 && fm > 0)) {
+              lo = mid;
+              flo = fm;
+            } else {
+              hi = mid;
+            }
+          }
+          considerX(0.5 * (lo + hi));
+        }
+      }
+    }
+
+    if (!best) return null;
+    return {
+      x: best.x,
+      y: best.y,
+      px: best.px,
+      py: best.py,
+      dist: best.dist
+    };
+  }
+
   function findClosestCurvePoint(topic, params, width, height, view, mx, my, options) {
     const maxDist = (options && options.maxPixelDist) || 22;
     const minPx = Math.max(-24, mx - maxDist - 8);
@@ -681,11 +970,25 @@
     const hit = searchCurve2D(topic, params, width, height, view, mx, my, minPx, maxPx, NaN);
     if (!hit || hit.dist > maxDist) return null;
     if (hit.py < -30 || hit.py > height + 30) return null;
+    if (options && options.snapToGrid) {
+      const snapped = findClosestGridPointOnCurve(topic, params, width, height, view, mx, my, {
+        maxPixelDist: maxDist
+      });
+      if (snapped) return snapped;
+    }
     return hit;
   }
 
-  function projectDragToCurve(topic, params, currentX, width, height, view, mx, my) {
+  function projectDragToCurve(topic, params, currentX, width, height, view, mx, my, options) {
     if (!topic || typeof topic.evaluateAtX !== "function") return currentX;
+    if (options && options.snapToGrid) {
+      const snapped = findClosestGridPointOnCurve(topic, params, width, height, view, mx, my, {
+        maxPixelDist: Infinity,
+        anchorX: currentX,
+        allowOffscreen: true
+      });
+      if (snapped) return snapped.x;
+    }
     const { scale, cx } = getCoordinateMetrics(width, height, view);
     const curPx = cx + currentX * scale;
     const minPx = Math.min(curPx, mx) - 48;
@@ -740,7 +1043,7 @@
   }
 
   function renderKeyMarker(ctx, width, height, opts) {
-    if (!opts || !Number.isFinite(opts.x) || !Number.isFinite(opts.y)) return;
+    if (!opts || !annotationVisibility.showLabels || !Number.isFinite(opts.x) || !Number.isFinite(opts.y)) return;
     const view = opts.view;
     const { scale, cx, cy } = getCoordinateMetrics(width, height, view);
     const px = cx + opts.x * scale;
@@ -829,7 +1132,7 @@
   }
 
   function renderMovingObjectLabel(ctx, width, height, opts) {
-    if (!opts || !Number.isFinite(opts.x) || !Number.isFinite(opts.y)) return;
+    if (!opts || !annotationVisibility.showLabels || !Number.isFinite(opts.x) || !Number.isFinite(opts.y)) return;
     const view = opts.view;
     const zoom = view && Number.isFinite(view.zoom) ? view.zoom : 1;
     const { scale, cx, cy } = getCoordinateMetrics(width, height, view);
@@ -927,8 +1230,15 @@
     getPointHitTargetsMap: () => activeHitTargets,
     clearPlacedLabels,
     setHudAvoidRects,
+    setAnnotationVisibility,
+    getAnnotationVisibility,
     placeNonOverlappingLabelBox,
     getPlacedLabels: () => placedLabelBoxes.slice(),
-    getWavePixelStep
+    getWavePixelStep,
+    measureRichBadgeText,
+    fillRichBadgeText,
+    getNicePiGridStep,
+    formatPiTick,
+    getGridSteps
   };
 })();

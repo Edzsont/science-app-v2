@@ -18,6 +18,7 @@
     title: "Arccosine (arccos)",
     description: "Explore y = A·arccos(ωx + φ) + c (or 2πfx + φ) with bounded domain, range, and inverse point solving.",
     animated: false,
+    axisUnits: { y: "pi" },
     sliders: T.makeTrigSliders("A_stretch"),
     onParamChange(p) {
       T.syncFreqMode(p);
@@ -94,9 +95,21 @@
       const clamped = Math.max(-1, Math.min(1, arg));
       return p.A * Math.acos(clamped) + p.c;
     },
+    getTransformGizmo(p) {
+      return T.getWaveTransformGizmo(p);
+    },
+    applyTransformGizmo(handleId, info, p) {
+      return T.applyWaveTransformGizmo(handleId, info, p);
+    },
+    resetTransformAnchor(p) {
+      return T.resetWaveTransformAnchor(p);
+    },
+    getDefaultView(width) {
+      return T.getDefaultWaveView(width);
+    },
     renderBackground(ctx, width, height, view) {
       if (window.renderCoordinateGrid) {
-        window.renderCoordinateGrid(ctx, width, height, view, true);
+        window.renderCoordinateGrid(ctx, width, height, view, true, { yAxisUnit: "pi" });
       }
     },
     renderCurve(ctx, width, height, p, options) {
