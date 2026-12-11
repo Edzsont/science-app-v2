@@ -127,7 +127,7 @@
       { id: "h", label: "h - center x", min: -12, max: 12, step: 0.25, default: 0, unit: "" },
       { id: "k", label: "k - center y", min: -12, max: 12, step: 0.25, default: 0, unit: "" },
       { id: "r", label: "r - radius", min: 0.5, max: 15, step: 0.25, default: 4, strictMin: 0.1, unit: "" },
-      { id: "pointAngle", label: "θ - point angle", min: 0, max: 360, step: 1, default: 45, strictMin: 0, strictMax: 360, unit: "°" }
+      { id: "pointAngle", label: "α - point angle", min: 0, max: 360, step: 1, default: 45, strictMin: 0, strictMax: 360, unit: "°" }
     ],
     getDefaultView(width, height, pOrList) {
       const list = Array.isArray(pOrList) && pOrList.length > 0 ? pOrList : [pOrList || {}];

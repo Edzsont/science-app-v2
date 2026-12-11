@@ -136,7 +136,7 @@ window.LabI18n.registerLocale("en", {
     circleCenter: "Center: C({h}; {k})",
     circleRadiusDiameter: "Radius: r = {r} | Diameter: d = {d}",
     circleCircumferenceArea: "Circumference: {c} | Area: {area}",
-    circlePointOn: "Point P: ({x}; {y}) | θ = {deg}°",
+    circlePointOn: "Point P: ({x}; {y}) | α = {deg}°",
     circleXInterceptsTwo: "x-intercepts: ({x1}; 0), ({x2}; 0)",
     circleXInterceptOne: "x-intercept (tangent): ({x}; 0)",
     circleNoXIntercepts: "No x-intercepts",
@@ -146,10 +146,10 @@ window.LabI18n.registerLocale("en", {
     circleOverlay: "C({h}; {k}) | r = {r} | P({x}; {y})",
     vectorComponents: "Components: v = ({vx}; {vy})",
     vectorMagnitude: "Magnitude: |v| = {mag}",
-    vectorAngle: "Direction angle: θ = {deg}° ({rad} rad)",
+    vectorAngle: "Direction angle: α = {deg}° ({rad} rad)",
     vectorUnit: "Unit vector: û = ({ux}; {uy})",
     vectorZeroUnit: "Unit vector: undefined (zero vector)",
-    vectorOverlay: "v = ({vx}; {vy}) | |v| = {mag} | θ = {deg}°"
+    vectorOverlay: "v = ({vx}; {vy}) | |v| = {mag} | α = {deg}°"
   },
   physics: {
     maxHeight: "Max Height: {val} m",
@@ -227,17 +227,17 @@ window.LabI18n.registerLocale("en", {
         h: "h - center x",
         k: "k - center y",
         r: "r - radius",
-        pointAngle: "θ - point angle"
+        pointAngle: "α - point angle"
       }
     },
     "vector-explorer": {
       title: "2D Vectors",
-      description: "Drag the vector tip or adjust components (vₓ; vᵧ), magnitude |v|, and angle θ to explore 2D vectors and compare multiple vectors.",
+      description: "Drag the vector tip or adjust components (vₓ; vᵧ), magnitude |v|, and angle α to explore 2D vectors and compare multiple vectors.",
       sliders: {
         vx: "vₓ - x component",
         vy: "vᵧ - y component",
         mag: "|v| - magnitude",
-        angle: "θ - angle"
+        angle: "α - angle"
       }
     },
     "exponential-explorer": {
@@ -302,7 +302,7 @@ window.LabI18n.registerLocale("en", {
         x0: "Initial Position (x₀)",
         y0: "Initial Height (y₀ ≥ 0)",
         v0: "Initial Speed (v₀)",
-        angle: "Launch Angle (θ)",
+        angle: "Launch Angle (α)",
         g: "Gravity (g)"
       }
     },

@@ -137,15 +137,15 @@
     defaultColor: "#34d399",
     genericFormula: [
       String.raw`\vec{v} = \begin{pmatrix} v_x \\ v_y \end{pmatrix}`,
-      String.raw`|\vec{v}| = \sqrt{v_x^2 + v_y^2}, \quad \theta = \operatorname{atan2}(v_y, v_x)`
+      String.raw`|\vec{v}| = \sqrt{v_x^2 + v_y^2}, \quad \alpha = \operatorname{atan2}(v_y, v_x)`
     ].join("\n"),
-    description: "Drag the vector tip or adjust components (vₓ; vᵧ), magnitude |v|, and angle θ to explore 2D vectors and compare multiple vectors.",
+    description: "Drag the vector tip or adjust components (vₓ; vᵧ), magnitude |v|, and angle α to explore 2D vectors and compare multiple vectors.",
     animated: false,
     sliders: [
       { id: "vx", label: "vₓ - x component", min: -12, max: 12, step: 0.1, default: 4, unit: "" },
       { id: "vy", label: "vᵧ - y component", min: -12, max: 12, step: 0.1, default: 3, unit: "" },
       { id: "mag", label: "|v| - magnitude", min: 0, max: 17, step: 0.1, default: 5, strictMin: 0, unit: "" },
-      { id: "angle", label: "θ - angle", min: -180, max: 180, step: 1, default: 36.87, strictMin: -180, strictMax: 180, unit: "°" }
+      { id: "angle", label: "α - angle", min: -180, max: 180, step: 1, default: 36.87, strictMin: -180, strictMax: 180, unit: "°" }
     ],
     onParamChange(p) {
       syncCoupledParams(p);
@@ -327,7 +327,7 @@
             height,
             cx + lblR * Math.cos(bisectorAngle),
             cy + lblR * Math.sin(bisectorAngle),
-            `θ = ${fixNum(v.deg, 1)}°`,
+            `α = ${fixNum(v.deg, 1)}°`,
             plotColor,
             { align: "center", valign: "middle", anchorRadius: 4 }
           );

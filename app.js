@@ -84,6 +84,9 @@
   let hoverCurvePoint = null;
   let panLastX = 0;
   let panLastY = 0;
+  let pinchLastDist = 0;
+  let wheelGestureMode = null; // null | "pan" | "zoom"
+  let lastWheelGestureTime = 0;
   const activeTouches = new Map();
 
   // On-demand render scheduler: continuous RAF runs only for active animated simulations
@@ -1315,16 +1318,17 @@
         }
         textInput.classList.remove("invalid");
         refreshAllParamUI();
-        if (source === "range") {
+        if (activeTopic && activeTopic.animated && source === "range") {
           hasPendingLiveDetailsUpdate = true;
         } else {
+          hasPendingLiveDetailsUpdate = false;
           updateFormulaAndReadout();
         }
         requestRender();
       }
 
       rangeInput.addEventListener("pointerdown", () => {
-        isDraggingRangeSlider = true;
+        isDraggingRangeSlider = Boolean(activeTopic && activeTopic.animated);
       });
 
       rangeInput.addEventListener("input", () => {
@@ -1525,7 +1529,7 @@
   }
 
   function updateLiveValuesOnly() {
-    if (!activeTopic || isDraggingRangeSlider) return;
+    if (!activeTopic || (activeTopic.animated && isDraggingRangeSlider)) return;
     const activeTab = paramTabs[activeTabIndex];
     const liveParams = activeTopic.animated
       ? ((activeTab && activeTab.committedParams) || committedSimParams)
@@ -1600,6 +1604,9 @@
     pointEditorCtrl.close();
     activeTouches.clear();
     panMode = null;
+    pinchLastDist = 0;
+    wheelGestureMode = null;
+    lastWheelGestureTime = 0;
     draggingTabIndex = -1;
     draggingHandleId = null;
     draggingSimTime = false;
@@ -1826,6 +1833,45 @@
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
+
+    // Trackpad pinch-to-zoom (browser sets ctrlKey) or Ctrl/Meta + wheel always zooms
+    if (e.ctrlKey || e.metaKey) {
+      wheelGestureMode = null;
+      lastWheelGestureTime = 0;
+      const factor = Math.min(1.35, Math.max(0.75, Math.pow(1.0015, -e.deltaY)));
+      zoomAt(factor, mx, my);
+      return;
+    }
+
+    const now = performance.now();
+    if (e.deltaMode !== 0) {
+      wheelGestureMode = "zoom";
+      lastWheelGestureTime = now;
+    } else if (!wheelGestureMode || now - lastWheelGestureTime > 250) {
+      const hasHorizontal = Math.abs(e.deltaX) > 0;
+      const isFractional = !Number.isInteger(e.deltaX) || !Number.isInteger(e.deltaY);
+      const wheelDeltaY = typeof e.wheelDeltaY === "number" ? e.wheelDeltaY : null;
+      const isMouseDetent =
+        !hasHorizontal &&
+        !isFractional &&
+        (wheelDeltaY !== null
+          ? (wheelDeltaY !== 0 && Math.abs(wheelDeltaY) % 120 === 0 && Math.abs(e.deltaY) >= 40)
+          : Math.abs(e.deltaY) >= 80);
+      wheelGestureMode = isMouseDetent ? "zoom" : "pan";
+    }
+    lastWheelGestureTime = now;
+
+    if (wheelGestureMode === "pan") {
+      if (Math.abs(e.deltaX) > 1e-4 || Math.abs(e.deltaY) > 1e-4) {
+        pointEditorCtrl.close();
+        hoverCurvePoint = null;
+        viewState.offsetX = canvasEngine.clampOffset(viewState.offsetX - e.deltaX);
+        viewState.offsetY = canvasEngine.clampOffset(viewState.offsetY - e.deltaY);
+        requestRender();
+      }
+      return;
+    }
+
     const factor = Math.min(1.35, Math.max(0.75, Math.pow(1.0015, -e.deltaY)));
     zoomAt(factor, mx, my);
   }, { passive: false });
@@ -1840,6 +1886,12 @@
       count++;
     });
     return count > 0 ? { x: sx / count, y: sy / count, count } : null;
+  }
+
+  function getTouchDistance() {
+    if (activeTouches.size < 2) return 0;
+    const pts = Array.from(activeTouches.values());
+    return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
   }
 
   function getTabCheckOrder() {
@@ -1964,6 +2016,7 @@
     if (e.pointerType === "touch") {
       activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (activeTouches.size >= 2) {
+        pointEditorCtrl.close();
         draggingTabIndex = -1;
         draggingHandleId = null;
         draggingSimTime = false;
@@ -1974,6 +2027,7 @@
           panLastX = centroid.x;
           panLastY = centroid.y;
         }
+        pinchLastDist = getTouchDistance();
         try {
           canvas.setPointerCapture(e.pointerId);
         } catch (_) {}
@@ -2396,6 +2450,7 @@
       }
       if (panMode === "touch2" && activeTouches.size >= 2) {
         const centroid = getTouchCentroid();
+        const nextDist = getTouchDistance();
         if (centroid) {
           const dx = centroid.x - panLastX;
           const dy = centroid.y - panLastY;
@@ -2403,6 +2458,18 @@
           panLastY = centroid.y;
           viewState.offsetX = canvasEngine.clampOffset(viewState.offsetX + dx);
           viewState.offsetY = canvasEngine.clampOffset(viewState.offsetY + dy);
+
+          if (pinchLastDist > 1e-3 && nextDist > 1e-3) {
+            const rawFactor = nextDist / pinchLastDist;
+            if (Math.abs(rawFactor - 1) > 1e-4) {
+              const rect = canvas.getBoundingClientRect();
+              zoomAt(rawFactor, centroid.x - rect.left, centroid.y - rect.top);
+            }
+            pinchLastDist = nextDist;
+          } else if (nextDist > 1e-3) {
+            pinchLastDist = nextDist;
+          }
+
           requestRender();
         }
         return;
@@ -2661,16 +2728,20 @@
   function endPointerAction(e) {
     if (e.pointerType === "touch") {
       activeTouches.delete(e.pointerId);
-      if (panMode === "touch2" && activeTouches.size >= 2) {
-        const centroid = getTouchCentroid();
-        if (centroid) {
-          panLastX = centroid.x;
-          panLastY = centroid.y;
+      if (panMode === "touch2") {
+        if (activeTouches.size >= 2) {
+          const centroid = getTouchCentroid();
+          if (centroid) {
+            panLastX = centroid.x;
+            panLastY = centroid.y;
+          }
+          pinchLastDist = getTouchDistance();
+          try {
+            canvas.releasePointerCapture(e.pointerId);
+          } catch (_) {}
+          return;
         }
-        try {
-          canvas.releasePointerCapture(e.pointerId);
-        } catch (_) {}
-        return;
+        pinchLastDist = 0;
       }
     }
 
@@ -2685,6 +2756,7 @@
     draggingHandleId = null;
     draggingSimTime = false;
     panMode = null;
+    pinchLastDist = 0;
     updateIdleCursor();
     try {
       canvas.releasePointerCapture(e.pointerId);

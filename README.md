@@ -4,12 +4,12 @@ An interactive, zero-build-step vanilla HTML, CSS, and JavaScript web applicatio
 
 ## Features
 
-- **3-Column Workspace**: Collapsible topic navigation sidebar, interactive HiDPI 2D Canvas stage with `5%–5000%` zoom, auto-framed `1:1` coordinate grids across both math explorers and physics simulations, RMB desktop panning, two-finger touch panning, hover curve coordinate probes with LMB click-and-drag snapping, 2D closest-point steep-curve dragging, direct geometric handle manipulation, and inline editable `(x; y)` point pills, plus an inspector panel with generic formula, multi-tab parameters, plot colors, and live calculated properties.
+- **3-Column Workspace**: Collapsible topic navigation sidebar, interactive HiDPI 2D Canvas stage with `5%–5000%` zoom, auto-framed `1:1` coordinate grids across both math explorers and physics simulations, RMB desktop panning, laptop touchpad two-finger panning & pinch-to-zoom, touchscreen two-finger panning & pinch-to-zoom, hover curve coordinate probes with LMB click-and-drag snapping, 2D closest-point steep-curve dragging, direct geometric handle manipulation, and inline editable `(x; y)` point pills, plus an inspector panel with generic formula, multi-tab parameters, plot colors, and live calculated properties.
 - **17 Interactive Topics Organized by Mathematics & Physics**:
   - **Mathematics — Functions**: Linear (`f(x) = mx + b`), Quadratic (vertex form), Square Root (with `±a`/`±x` switches), n-th Polynomial, Reciprocal (`1/x`), Exponential, and Logarithmic.
-  - **Mathematics — Coordinate Geometry**: Equation of the Line (`y = mx + b`, sharing the interactive Linear explorer with Coordinate Geometry framing), Circle (draggable center `C(h; k)`, radius grip `r`, perimeter point `P(x; y)`), and 2D Vectors (draggable tip `(vₓ; vᵧ)`, coupled magnitude `|v|` and angle `θ`, orthogonal legs).
+  - **Mathematics — Coordinate Geometry**: Equation of the Line (`y = mx + b`, sharing the interactive Linear explorer with Coordinate Geometry framing), Circle (draggable center `C(h; k)`, radius grip `r`, perimeter point `P(x; y)`), and 2D Vectors (draggable tip `(vₓ; vᵧ)`, coupled magnitude `|v|` and angle `α`, orthogonal legs).
   - **Mathematics — Trigonometry**: Sine, Cosine, Tangent, Arcsine, Arccosine, Arctangent (all with `A`, `ω | f` angular/ordinary frequency toggle, lowercase phase `φ`, and vertical shift `c`).
-  - **Physics**: Projectile Motion in Gravity (`x₀`, `y₀ ≥ 0`, `v₀`, `θ`, `g`) and Charged Particle in Electric & Magnetic Fields (`x₀`, `y₀`, `q`, `B_z`, `E_y`, `v_x`), both with `1:1` coordinate axes, true velocity-proportional motion, key graph markers, live moving `(x; y)` badges, and `0.5×`–`2×` + custom playback speeds.
+  - **Physics**: Projectile Motion in Gravity (`x₀`, `y₀ ≥ 0`, `v₀`, `α`, `g`) and Charged Particle in Electric & Magnetic Fields (`x₀`, `y₀`, `q`, `B_z`, `E_y`, `v_x`), both with `1:1` coordinate axes, true velocity-proportional motion, key graph markers, live moving `(x; y)` badges, and `0.5×`–`2×` + custom playback speeds.
 - **Multi-Tab Function Comparison**: Plot multiple functions simultaneously (`+` tab button) with independent parameters, colors, draggable curve points, and clickable canvas formula badges.
 - **Internationalization (`i18n.js`)**: Instant topbar language switching (`English`, `Magyar`) with zero page reload and zero loss of current parameters, open tabs, edited points, simulation progress, zoom/pan state, or plot colors.
 - **Light & Dark Themes**: Accessible topbar segmented toggle synced before first paint.
@@ -85,7 +85,7 @@ Then open `http://localhost:3000`.
 ### Adding Another Language
 
 1. Copy `locales/en.js` to `locales/<code>.js` (for example `locales/de.js`).
-2. Call `window.LabI18n.registerLocale("de", { meta: { code: "de", name: "German", nativeName: "Deutsch" }, ... })` with translated strings while preserving `{placeholder}` tokens and mathematical symbols (`x`, `y`, `A`, `ω`, `f`, `φ`, `v₀`, `θ`, `B`, `E`, `Δ`).
+2. Call `window.LabI18n.registerLocale("de", { meta: { code: "de", name: "German", nativeName: "Deutsch" }, ... })` with translated strings while preserving `{placeholder}` tokens and mathematical symbols (`x`, `y`, `A`, `ω`, `f`, `φ`, `v₀`, `α`, `B`, `E`, `Δ`).
 3. Include `<script src="locales/de.js"></script>` in `index.html` right after `locales/hu.js`. The topbar dropdown populates automatically from registered locales.
 
 ### `localStorage` Keys

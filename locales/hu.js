@@ -136,7 +136,7 @@ window.LabI18n.registerLocale("hu", {
     circleCenter: "Középpont: C({h}; {k})",
     circleRadiusDiameter: "Sugár: r = {r} | Átmérő: d = {d}",
     circleCircumferenceArea: "Kerület: {c} | Terület: {area}",
-    circlePointOn: "P pont: ({x}; {y}) | θ = {deg}°",
+    circlePointOn: "P pont: ({x}; {y}) | α = {deg}°",
     circleXInterceptsTwo: "x-tengelymetszetek: ({x1}; 0), ({x2}; 0)",
     circleXInterceptOne: "x-tengelymetszet (érintő): ({x}; 0)",
     circleNoXIntercepts: "Nincs x-tengelymetszet",
@@ -146,10 +146,10 @@ window.LabI18n.registerLocale("hu", {
     circleOverlay: "C({h}; {k}) | r = {r} | P({x}; {y})",
     vectorComponents: "Komponensek: v = ({vx}; {vy})",
     vectorMagnitude: "Hossz: |v| = {mag}",
-    vectorAngle: "Irányszög: θ = {deg}° ({rad} rad)",
+    vectorAngle: "Irányszög: α = {deg}° ({rad} rad)",
     vectorUnit: "Egységvektor: û = ({ux}; {uy})",
     vectorZeroUnit: "Egységvektor: nincs (nullvektor)",
-    vectorOverlay: "v = ({vx}; {vy}) | |v| = {mag} | θ = {deg}°"
+    vectorOverlay: "v = ({vx}; {vy}) | |v| = {mag} | α = {deg}°"
   },
   physics: {
     maxHeight: "Maximális magasság: {val} m",
@@ -227,17 +227,17 @@ window.LabI18n.registerLocale("hu", {
         h: "h - középpont x",
         k: "k - középpont y",
         r: "r - sugár",
-        pointAngle: "θ - pont szöge"
+        pointAngle: "α - pont szöge"
       }
     },
     "vector-explorer": {
       title: "2D vektorok",
-      description: "Húzd a vektor végét vagy állítsd a (vₓ; vᵧ) komponenseket, a |v| hosszt és a θ szöget a síkvektorok vizsgálatához és összehasonlításához.",
+      description: "Húzd a vektor végét vagy állítsd a (vₓ; vᵧ) komponenseket, a |v| hosszt és az α szöget a síkvektorok vizsgálatához és összehasonlításához.",
       sliders: {
         vx: "vₓ - x komponens",
         vy: "vᵧ - y komponens",
         mag: "|v| - hossz",
-        angle: "θ - irányszög"
+        angle: "α - irányszög"
       }
     },
     "exponential-explorer": {
@@ -302,7 +302,7 @@ window.LabI18n.registerLocale("hu", {
         x0: "Kezdőpozíció (x₀)",
         y0: "Kezdőmagasság (y₀ ≥ 0)",
         v0: "Kezdősebesség (v₀)",
-        angle: "Kilövési szög (θ)",
+        angle: "Kilövési szög (α)",
         g: "Gravitáció (g)"
       }
     },

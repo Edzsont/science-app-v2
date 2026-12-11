@@ -55,7 +55,7 @@
       { id: "x0", label: "Initial Position (x₀)", min: -30, max: 30, step: 1, default: 0, unit: "m" },
       { id: "y0", label: "Initial Height (y₀ ≥ 0)", min: 0, max: 30, step: 0.5, default: 0, unit: "m", strictMin: 0 },
       { id: "v0", label: "Initial Speed (v₀)", min: 5, max: 45, step: 1, default: 25, unit: "m/s" },
-      { id: "angle", label: "Launch Angle (θ)", min: 10, max: 85, step: 1, default: 45, unit: "°" },
+      { id: "angle", label: "Launch Angle (α)", min: 10, max: 85, step: 1, default: 45, unit: "°" },
       { id: "g", label: "Gravity (g)", min: 1.6, max: 20, step: 0.1, default: 9.8, unit: "m/s²" }
     ],
     init(p) {
@@ -225,8 +225,8 @@
     },
     getGenericFormulaLatex() {
       return [
-        String.raw`x(t) = x_0 + v_0\cos(\theta)t`,
-        String.raw`y(t) = y_0 + v_0\sin(\theta)t - \frac{1}{2}gt^2`
+        String.raw`x(t) = x_0 + v_0\cos(\alpha)t`,
+        String.raw`y(t) = y_0 + v_0\sin(\alpha)t - \frac{1}{2}gt^2`
       ].join("\n");
     },
     getFormulaLatex(p) {
