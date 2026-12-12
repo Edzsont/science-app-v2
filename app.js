@@ -28,6 +28,8 @@
   const zoomInBtn = document.getElementById("zoomInBtn");
   const zoomResetBtn = document.getElementById("zoomResetBtn");
   const zoomOutBtn = document.getElementById("zoomOutBtn");
+  const canvasHelpBtn = document.getElementById("canvasHelpBtn");
+  const canvasHelpPopover = document.getElementById("canvasHelpPopover");
   const simTransportControls = document.getElementById("simTransportControls");
   const simPlayBtn = document.getElementById("simPlayBtn");
   const simPauseBtn = document.getElementById("simPauseBtn");
@@ -39,6 +41,9 @@
   const themeToggleBtn = document.getElementById("themeToggleBtn");
   const sidebarEl = document.getElementById("sidebar");
   const menuToggleBtn = document.getElementById("menuToggle");
+  const topicSearchInput = document.getElementById("topicSearchInput");
+  const topicSearchClear = document.getElementById("topicSearchClear");
+  const topicSearchEmpty = document.getElementById("topicSearchEmpty");
 
   const STORAGE_KEY = "mathPhysicsLab.activeTopicId";
   const SIDEBAR_GROUPS_KEY = "mathPhysicsLab.sidebarGroups";
@@ -611,6 +616,23 @@
     return { subjects, flatEntries };
   }
 
+  function setSidebarOpen(isOpen) {
+    if (!sidebarEl) return;
+    const next = Boolean(isOpen);
+    sidebarEl.classList.toggle("open", next);
+    if (menuToggleBtn) {
+      menuToggleBtn.setAttribute("aria-expanded", String(next));
+    }
+  }
+
+  function setCanvasHelpOpen(isOpen) {
+    if (!canvasHelpPopover || !canvasHelpBtn) return;
+    const next = Boolean(isOpen);
+    canvasHelpPopover.hidden = !next;
+    canvasHelpBtn.classList.toggle("active", next);
+    canvasHelpBtn.setAttribute("aria-expanded", String(next));
+  }
+
   function createEntryButton(entry) {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -620,13 +642,86 @@
     btn.title = titleText;
     btn.dataset.entryId = entry.entryId;
     btn.dataset.topicId = entry.topicId;
+    btn.dataset.searchMeta = `${titleText} ${getEntryCategoryLabel(entry)}`.toLowerCase();
     btn.dataset.index = String(window.LAB_TOPICS.indexOf(entry.topic));
 
     btn.addEventListener("click", () => {
       selectEntry(entry);
-      if (sidebarEl) sidebarEl.classList.remove("open");
+      setSidebarOpen(false);
     });
     return btn;
+  }
+
+  function applyTopicFilter() {
+    if (!topicNav) return;
+    const query = topicSearchInput ? topicSearchInput.value.trim().toLowerCase() : "";
+    if (topicSearchClear) {
+      topicSearchClear.hidden = query.length === 0;
+    }
+
+    const savedState = loadSidebarGroupState();
+    let totalMatches = 0;
+
+    topicNav.querySelectorAll(".nav-subject").forEach(subjectEl => {
+      let subjectMatches = 0;
+      const subjectKey = subjectEl.dataset.groupKey || "";
+      const subjectToggle = subjectEl.querySelector(":scope > .nav-subject-toggle");
+
+      subjectEl.querySelectorAll(".nav-subgroup").forEach(subEl => {
+        let subMatches = 0;
+        const subKey = subEl.dataset.groupKey || "";
+        const subToggle = subEl.querySelector(":scope > .nav-subgroup-toggle");
+
+        subEl.querySelectorAll(".topic-btn").forEach(btn => {
+          const matched = !query || (btn.dataset.searchMeta || btn.textContent.toLowerCase()).includes(query);
+          btn.hidden = !matched;
+          if (matched) subMatches++;
+        });
+
+        subEl.hidden = subMatches === 0;
+        if (subToggle) {
+          if (query) {
+            setGroupCollapsed(subEl, subToggle, false);
+          } else {
+            const defaultExp = subEl.dataset.defaultExpanded !== "false";
+            const exp = savedState[subKey] !== undefined ? Boolean(savedState[subKey]) : defaultExp;
+            setGroupCollapsed(subEl, subToggle, !exp);
+          }
+        }
+        subjectMatches += subMatches;
+      });
+
+      const directContainer = subjectEl.querySelector(":scope > .nav-subject-body > .nav-subject-items");
+      if (directContainer) {
+        let directMatches = 0;
+        directContainer.querySelectorAll(".topic-btn").forEach(btn => {
+          const matched = !query || (btn.dataset.searchMeta || btn.textContent.toLowerCase()).includes(query);
+          btn.hidden = !matched;
+          if (matched) directMatches++;
+        });
+        directContainer.hidden = directMatches === 0;
+        subjectMatches += directMatches;
+      }
+
+      subjectEl.hidden = subjectMatches === 0;
+      if (subjectToggle) {
+        if (query) {
+          setGroupCollapsed(subjectEl, subjectToggle, false);
+        } else {
+          const defaultExp = subjectEl.dataset.defaultExpanded !== "false";
+          const exp = savedState[subjectKey] !== undefined ? Boolean(savedState[subjectKey]) : defaultExp;
+          setGroupCollapsed(subjectEl, subjectToggle, !exp);
+        }
+      }
+      totalMatches += subjectMatches;
+    });
+
+    if (!query && activeEntry) {
+      ensureEntryAncestorsExpanded(activeEntry);
+    }
+    if (topicSearchEmpty) {
+      topicSearchEmpty.hidden = !(query && totalMatches === 0);
+    }
   }
 
   function buildSidebar() {
@@ -643,6 +738,7 @@
       const subjectEl = document.createElement("div");
       subjectEl.className = "nav-subject" + (isSubjectExpanded ? "" : " collapsed");
       subjectEl.dataset.groupKey = subject.key;
+      subjectEl.dataset.defaultExpanded = String(subject.defaultExpanded !== false);
 
       const subjectToggle = document.createElement("button");
       subjectToggle.type = "button";
@@ -674,6 +770,7 @@
         const subEl = document.createElement("div");
         subEl.className = "nav-subgroup" + (isSubExpanded ? "" : " collapsed");
         subEl.dataset.groupKey = subgroup.key;
+        subEl.dataset.defaultExpanded = String(subgroup.defaultExpanded !== false);
 
         const subToggle = document.createElement("button");
         subToggle.type = "button";
@@ -719,6 +816,8 @@
       subjectEl.appendChild(subjectBody);
       topicNav.appendChild(subjectEl);
     });
+
+    applyTopicFilter();
   }
 
   function persistActiveEntry(entry) {
@@ -973,6 +1072,9 @@
     const enabled = supportsCoordinateZoom(activeTopic);
     if (canvasZoomControls) {
       canvasZoomControls.style.display = enabled ? "flex" : "none";
+    }
+    if (!enabled) {
+      setCanvasHelpOpen(false);
     }
     if (zoomResetBtn) {
       zoomResetBtn.textContent = `${Math.round(viewState.zoom * 100)}%`;
@@ -1584,6 +1686,11 @@
       textInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
           textInput.blur();
+        } else if (e.key === "Escape") {
+          e.stopPropagation();
+          textInput.classList.remove("invalid");
+          textInput.value = params[s.id];
+          textInput.blur();
         }
       });
 
@@ -1833,8 +1940,13 @@
     ensureEntryAncestorsExpanded(entry);
 
     document.querySelectorAll(".topic-btn").forEach(b => {
-      b.classList.toggle("active", b.dataset.entryId === entry.entryId);
+      const isMatch = b.dataset.entryId === entry.entryId;
+      b.classList.toggle("active", isMatch);
+      if (isMatch && typeof b.scrollIntoView === "function") {
+        b.scrollIntoView({ block: "nearest" });
+      }
     });
+    setSidebarOpen(false);
 
     topicCategoryBadge.textContent = getEntryCategoryLabel(entry);
     topicTitle.textContent = getEntryTitle(entry);
@@ -1951,6 +2063,10 @@
     simSpeedInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         simSpeedInput.blur();
+      } else if (e.key === "Escape") {
+        e.stopPropagation();
+        syncSimSpeedUI(false);
+        simSpeedInput.blur();
       }
     });
   }
@@ -2049,6 +2165,21 @@
     zoomResetBtn.addEventListener("click", () => {
       if (panMode !== null) return;
       resetView();
+    });
+  }
+  if (canvasHelpBtn && canvasHelpPopover) {
+    canvasHelpBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setCanvasHelpOpen(canvasHelpPopover.hidden);
+    });
+    document.addEventListener("click", (e) => {
+      if (
+        !canvasHelpPopover.hidden &&
+        !canvasHelpPopover.contains(e.target) &&
+        !canvasHelpBtn.contains(e.target)
+      ) {
+        setCanvasHelpOpen(false);
+      }
     });
   }
 
@@ -3626,26 +3757,58 @@
 
   if (menuToggleBtn && sidebarEl) {
     menuToggleBtn.addEventListener("click", () => {
-      sidebarEl.classList.toggle("open");
+      setSidebarOpen(!sidebarEl.classList.contains("open"));
     });
   }
 
-  // Global keyboard shortcuts: Spacebar toggles play/pause on simulations; Escape dismisses overlays
+  if (topicSearchInput) {
+    topicSearchInput.addEventListener("input", applyTopicFilter);
+    topicSearchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && topicSearchInput.value) {
+        e.stopPropagation();
+        topicSearchInput.value = "";
+        applyTopicFilter();
+      }
+    });
+  }
+
+  if (topicSearchClear && topicSearchInput) {
+    topicSearchClear.addEventListener("click", () => {
+      topicSearchInput.value = "";
+      applyTopicFilter();
+      topicSearchInput.focus();
+    });
+  }
+
+  // Global keyboard shortcuts: Spacebar (play/pause), +/-/0/Arrows (zoom & pan), G/L (overlays), Escape (dismiss)
   let preventSpaceKeyupClick = false;
+
+  function isEditableTarget(target) {
+    const tag = target && target.tagName ? target.tagName.toUpperCase() : "";
+    const inputType = tag === "INPUT" && target.type ? target.type.toLowerCase() : "";
+    return (
+      (tag === "INPUT" && inputType !== "range" && inputType !== "button") ||
+      tag === "TEXTAREA" ||
+      tag === "SELECT" ||
+      Boolean(target && target.isContentEditable)
+    );
+  }
+
+  function isInteractiveInputTarget(target) {
+    const tag = target && target.tagName ? target.tagName.toUpperCase() : "";
+    return (
+      tag === "INPUT" ||
+      tag === "TEXTAREA" ||
+      tag === "SELECT" ||
+      Boolean(target && target.isContentEditable)
+    );
+  }
 
   document.addEventListener("keydown", (e) => {
     if (e.code === "Space" || e.key === " ") {
       if (!activeTopic || !activeTopic.animated) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const target = e.target;
-      const tag = target && target.tagName ? target.tagName.toUpperCase() : "";
-      const inputType = tag === "INPUT" && target.type ? target.type.toLowerCase() : "";
-      const isEditableControl =
-        (tag === "INPUT" && inputType !== "range" && inputType !== "button") ||
-        tag === "TEXTAREA" ||
-        tag === "SELECT" ||
-        Boolean(target && target.isContentEditable);
-      if (isEditableControl) return;
+      if (isEditableTarget(e.target)) return;
 
       e.preventDefault();
       preventSpaceKeyupClick = true;
@@ -3658,17 +3821,65 @@
       return;
     }
 
-    if (e.key !== "Escape") return;
-    if (pointEditorCtrl.isOpen()) {
+    if (e.key === "Escape") {
+      if (pointEditorCtrl.isOpen()) {
+        pointEditorCtrl.close();
+        return;
+      }
+      if (canvasHelpPopover && !canvasHelpPopover.hidden) {
+        setCanvasHelpOpen(false);
+        return;
+      }
+      if (calcDrawerCtrl.isOpen()) {
+        calcDrawerCtrl.close();
+        return;
+      }
+      if (sidebarEl && sidebarEl.classList.contains("open")) {
+        setSidebarOpen(false);
+      }
+      return;
+    }
+
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!activeTopic || !supportsCoordinateZoom(activeTopic)) return;
+    if (isInteractiveInputTarget(e.target)) return;
+
+    if (e.key === "+" || e.key === "=") {
+      e.preventDefault();
+      if (panMode === null) zoomAt(canvasEngine.ZOOM_STEP_FACTOR);
+      return;
+    }
+    if (e.key === "-" || e.key === "_") {
+      e.preventDefault();
+      if (panMode === null) zoomAt(1 / canvasEngine.ZOOM_STEP_FACTOR);
+      return;
+    }
+    if (e.key === "0") {
+      e.preventDefault();
+      if (panMode === null) resetView();
+      return;
+    }
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      const step = e.shiftKey ? 120 : 40;
+      const dx = e.key === "ArrowLeft" ? step : e.key === "ArrowRight" ? -step : 0;
+      const dy = e.key === "ArrowUp" ? step : e.key === "ArrowDown" ? -step : 0;
       pointEditorCtrl.close();
+      hoverCurvePoint = null;
+      viewState.offsetX = canvasEngine.clampOffset(viewState.offsetX + dx);
+      viewState.offsetY = canvasEngine.clampOffset(viewState.offsetY + dy);
+      requestRender();
       return;
     }
-    if (calcDrawerCtrl.isOpen()) {
-      calcDrawerCtrl.close();
+    const lowerKey = e.key.toLowerCase();
+    if (lowerKey === "g" && supportsTransformGizmo(activeTopic)) {
+      e.preventDefault();
+      setShowTransformGizmo(!showTransformGizmo);
       return;
     }
-    if (sidebarEl && sidebarEl.classList.contains("open")) {
-      sidebarEl.classList.remove("open");
+    if (lowerKey === "l") {
+      e.preventDefault();
+      setShowLabelsAndPoint(!showLabelsAndPoint);
     }
   });
 

@@ -34,7 +34,8 @@
     <!-- Top Header -->
     <header class="topbar">
       <div class="brand">
-        <button id="menuToggle" class="icon-btn mobile-only" aria-label="Toggle Topics" data-i18n-aria="ui.toggleTopicsAria">&#9776;</button>
+        <button id="menuToggle" class="icon-btn mobile-only" type="button" aria-label="Toggle Topics"
+          aria-expanded="false" aria-controls="sidebar" data-i18n-aria="ui.toggleTopicsAria">&#9776;</button>
         <span class="logo-dot"></span>
         <h1 data-i18n="app.brandTitle">Math &amp; Physics Lab</h1>
       </div>
@@ -45,7 +46,8 @@
           <span class="theme-switch-option" data-theme-opt="light" data-i18n="ui.themeLight">Light</span>
           <span class="theme-switch-option active" data-theme-opt="dark" data-i18n="ui.themeDark">Dark</span>
         </button>
-        <button id="calcToggleBtn" class="btn btn-accent" data-i18n="ui.openCalc">Scientific Calculator</button>
+        <button id="calcToggleBtn" class="btn btn-accent" type="button" aria-expanded="false"
+          aria-controls="calculatorDrawer" data-i18n="ui.openCalc">Scientific Calculator</button>
       </div>
     </header>
 
@@ -54,7 +56,15 @@
       <!-- Left Sidebar: Topic Navigation -->
       <aside id="sidebar" class="sidebar">
         <div class="sidebar-header" data-i18n="ui.topicsHeader">Topics &amp; Lessons</div>
+        <div class="sidebar-search">
+          <input id="topicSearchInput" type="search" class="topic-search-input" placeholder="Filter topics..."
+            aria-label="Filter topics" data-i18n-placeholder="ui.topicSearchPlaceholder"
+            data-i18n-aria="ui.topicSearchAria" autocomplete="off" />
+          <button id="topicSearchClear" type="button" class="topic-search-clear" aria-label="Clear topic filter"
+            data-i18n-aria="ui.topicSearchClearAria" hidden>&times;</button>
+        </div>
         <nav id="topicNav" class="topic-nav"></nav>
+        <p id="topicSearchEmpty" class="topic-search-empty" data-i18n="ui.topicSearchEmpty" hidden>No matching topics</p>
       </aside>
 
       <!-- Center Stage: Interactive Graph / Physics Canvas -->
@@ -144,13 +154,46 @@
             </button>
           </div>
           <div id="canvasZoomControls" class="canvas-zoom-controls" style="display: none;">
-            <button id="zoomInBtn" type="button" class="zoom-ctrl-btn" title="Zoom in" aria-label="Zoom in"
+            <button id="zoomInBtn" type="button" class="zoom-ctrl-btn" title="Zoom in (+)" aria-label="Zoom in"
               data-i18n-title="ui.zoomInTitle" data-i18n-aria="ui.zoomInAria">+</button>
-            <button id="zoomResetBtn" type="button" class="zoom-ctrl-btn zoom-reset-btn" title="Reset zoom and pan"
+            <button id="zoomResetBtn" type="button" class="zoom-ctrl-btn zoom-reset-btn" title="Reset zoom and pan (0)"
               aria-label="Reset zoom and pan" data-i18n-title="ui.zoomResetTitle"
               data-i18n-aria="ui.zoomResetAria">100%</button>
-            <button id="zoomOutBtn" type="button" class="zoom-ctrl-btn" title="Zoom out"
+            <button id="zoomOutBtn" type="button" class="zoom-ctrl-btn" title="Zoom out (-)"
               aria-label="Zoom out" data-i18n-title="ui.zoomOutTitle" data-i18n-aria="ui.zoomOutAria">&minus;</button>
+            <button id="canvasHelpBtn" type="button" class="zoom-ctrl-btn zoom-help-btn" title="Controls &amp; shortcuts"
+              aria-label="Controls and keyboard shortcuts" aria-expanded="false" aria-controls="canvasHelpPopover"
+              data-i18n-title="ui.helpTitle" data-i18n-aria="ui.helpAria">?</button>
+          </div>
+          <div id="canvasHelpPopover" class="canvas-help-popover" role="dialog" aria-label="Controls and keyboard shortcuts"
+            data-i18n-aria="ui.helpAria" hidden>
+            <div class="canvas-help-title" data-i18n="ui.helpTitle">Controls &amp; shortcuts</div>
+            <dl class="canvas-help-list">
+              <div class="canvas-help-row">
+                <dt data-i18n="ui.helpPanLabel">Pan</dt>
+                <dd data-i18n="ui.helpPanKeys">Drag (right/middle) &middot; 2-finger scroll/drag &middot; Arrows</dd>
+              </div>
+              <div class="canvas-help-row">
+                <dt data-i18n="ui.helpZoomLabel">Zoom</dt>
+                <dd data-i18n="ui.helpZoomKeys">Wheel &middot; Pinch &middot; + / -</dd>
+              </div>
+              <div class="canvas-help-row">
+                <dt data-i18n="ui.helpResetViewLabel">Reset view</dt>
+                <dd data-i18n="ui.helpResetViewKeys">0 or click %</dd>
+              </div>
+              <div class="canvas-help-row">
+                <dt data-i18n="ui.helpPlayPauseLabel">Play / Pause</dt>
+                <dd data-i18n="ui.helpPlayPauseKeys">Space</dd>
+              </div>
+              <div class="canvas-help-row">
+                <dt data-i18n="ui.helpTogglesLabel">Gizmos / Labels</dt>
+                <dd data-i18n="ui.helpTogglesKeys">G / L</dd>
+              </div>
+              <div class="canvas-help-row">
+                <dt data-i18n="ui.helpEditPointLabel">Edit point</dt>
+                <dd data-i18n="ui.helpEditPointKeys">Click (x; y) pill</dd>
+              </div>
+            </dl>
           </div>
           <div id="pointLabelEditor" class="point-label-editor" style="display: none;">
             <span class="point-editor-paren">(</span>
@@ -206,7 +249,8 @@
         <div id="calcHistory" class="calc-history"></div>
         <input type="text" id="calcInput" class="calc-input" placeholder="e.g. nthRoot(27, 3) + log(32, 2)"
           data-i18n-placeholder="ui.calcPlaceholder" autocomplete="off" />
-        <div id="calcResult" class="calc-result">= 0</div>
+        <div id="calcResult" class="calc-result" role="button" tabindex="0" title="Click to copy result"
+          data-i18n-title="ui.calcCopyResultTitle">= 0</div>
         <div class="calc-keypad">
           <button data-insert="sin(">sin</button>
           <button data-insert="cos(">cos</button>
@@ -243,7 +287,9 @@
           <button data-insert="(">(</button>
           <button data-insert=")">)</button>
 
-          <button data-action="eval" class="key-equals" style="grid-column: span 4;" data-i18n="ui.calcEquals">Calculate (=)</button>
+          <button type="button" data-action="backspace" class="key-secondary" aria-label="Backspace"
+            data-i18n-aria="ui.calcBackspaceAria">&#9003;</button>
+          <button type="button" data-action="eval" class="key-equals" style="grid-column: span 3;" data-i18n="ui.calcEquals">Calculate (=)</button>
         </div>
         <p class="calc-hint" data-i18n-html="ui.calcHintHtml">Tip: Use <code>nthRoot(x, n)</code> for n-th root and <code>log(x, base)</code> for any
           base logarithm.</p>
